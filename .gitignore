@@ -1,0 +1,15 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+.vite/
+coverage/
+
+# Environment & editor
+.env
+.env.local
+.env.*.local
+.DS_Store
+Thumbs.db
+
+# BMad ephemeral rendered skill cache
+_bmad/render/

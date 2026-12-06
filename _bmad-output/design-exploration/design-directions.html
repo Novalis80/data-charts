@@ -1,0 +1,1378 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="tactile-cobalt" data-density="compact">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>data-charts — Interactive Design Direction Explorer (Sally UX)</title>
+  <style>
+    /* ============================================================
+       DESIGN TOKENS — 3 DARK-FIRST DIRECTIONS
+       ============================================================ */
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+      --radius-card: 14px;
+      --radius-pill: 999px;
+      --radius-control: 10px;
+
+      /* Status tokens (colorblind-aware, calm dark tints) */
+      --status-rec-bg: rgba(16, 185, 129, 0.13);
+      --status-rec-border: rgba(52, 211, 153, 0.32);
+      --status-rec-text: #34d399;
+
+      --status-cond-bg: rgba(245, 158, 11, 0.13);
+      --status-cond-border: rgba(251, 191, 36, 0.34);
+      --status-cond-text: #fbbf24;
+
+      --status-not-bg: rgba(244, 63, 94, 0.12);
+      --status-not-border: rgba(251, 113, 133, 0.32);
+      --status-not-text: #fb7185;
+
+      --grid-cols: 3;
+      --card-pad: 16px;
+      --preview-h: 132px;
+      --grid-gap: 16px;
+    }
+
+    /* Direction 1: Obsidian & Electric Cyan */
+    [data-theme="precision-cyan"] {
+      --bg-canvas: #0b0e14;
+      --bg-surface: #121721;
+      --bg-surface-hover: #171e2b;
+      --bg-elevated: #182030;
+      --bg-chart-well: #0e131c;
+      --border-subtle: rgba(148, 163, 184, 0.13);
+      --border-strong: rgba(148, 163, 184, 0.26);
+      --text-primary: #f1f5f9;
+      --text-secondary: #94a3b8;
+      --text-muted: #64748b;
+      --accent: #22d3ee;
+      --accent-soft: rgba(34, 211, 238, 0.13);
+      --accent-border: rgba(34, 211, 238, 0.38);
+      --accent-text: #67e8f9;
+      --radius-card: 14px;
+
+      /* ECharts Custom Dark Palette (6 categorical series) */
+      --c1: #22d3ee;
+      --c2: #818cf8;
+      --c3: #34d399;
+      --c4: #fbbf24;
+      --c5: #f472b6;
+      --c6: #fb923c;
+      --chart-grid: rgba(148, 163, 184, 0.12);
+      --chart-axis: rgba(148, 163, 184, 0.28);
+    }
+
+    /* Direction 2: Carbon & Warm Amber */
+    [data-theme="studio-amber"] {
+      --bg-canvas: #101113;
+      --bg-surface: #181a1f;
+      --bg-surface-hover: #1f2228;
+      --bg-elevated: #23272f;
+      --bg-chart-well: #131519;
+      --border-subtle: rgba(212, 212, 216, 0.11);
+      --border-strong: rgba(212, 212, 216, 0.24);
+      --text-primary: #fafaf9;
+      --text-secondary: #a8a29e;
+      --text-muted: #78716c;
+      --accent: #f59e0b;
+      --accent-soft: rgba(245, 158, 11, 0.14);
+      --accent-border: rgba(251, 191, 36, 0.42);
+      --accent-text: #fcd34d;
+      --radius-card: 16px;
+
+      --c1: #f59e0b;
+      --c2: #2dd4bf;
+      --c3: #60a5fa;
+      --c4: #fb7185;
+      --c5: #a78bfa;
+      --c6: #a3e635;
+      --chart-grid: rgba(212, 212, 216, 0.10);
+      --chart-axis: rgba(212, 212, 216, 0.25);
+    }
+
+    /* Direction 3: Midnight Slate & Cobalt Mint */
+    [data-theme="tactile-cobalt"] {
+      --bg-canvas: #0c111d;
+      --bg-surface: #131b2e;
+      --bg-surface-hover: #18233b;
+      --bg-elevated: #1c2842;
+      --bg-chart-well: #0f1626;
+      --border-subtle: rgba(148, 163, 184, 0.15);
+      --border-strong: rgba(148, 163, 184, 0.30);
+      --text-primary: #f8fafc;
+      --text-secondary: #9fb0c7;
+      --text-muted: #64748b;
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --accent-border: rgba(96, 165, 250, 0.42);
+      --accent-text: #93c5fd;
+      --radius-card: 16px;
+
+      --c1: #60a5fa;
+      --c2: #34d399;
+      --c3: #c084fc;
+      --c4: #fbbf24;
+      --c5: #fb7185;
+      --c6: #38bdf8;
+      --chart-grid: rgba(148, 163, 184, 0.13);
+      --chart-axis: rgba(148, 163, 184, 0.28);
+    }
+
+    /* Density Modes */
+    [data-density="compact"] {
+      --grid-cols: 4;
+      --card-pad: 12px;
+      --preview-h: 108px;
+      --grid-gap: 12px;
+    }
+
+    [data-density="balanced"] {
+      --grid-cols: 3;
+      --card-pad: 16px;
+      --preview-h: 134px;
+      --grid-gap: 16px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      line-height: 1.5;
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+      transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    /* ============================================================
+       DESIGN EXPLORER META-BAR (top switcher)
+       ============================================================ */
+    .meta-bar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(11, 14, 20, 0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border-subtle);
+      padding: 10px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .meta-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 13px;
+      color: var(--text-secondary);
+    }
+
+    .meta-badge {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: var(--radius-pill);
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      color: var(--accent-text);
+      letter-spacing: 0.02em;
+    }
+
+    .meta-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-control);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.16s ease;
+    }
+
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active {
+      background: var(--bg-elevated);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgba(0,0,0,0.35);
+    }
+
+    .swatch-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* ============================================================
+       APP SHELL
+       ============================================================ */
+    .app-container {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 24px 24px 72px;
+    }
+
+    .app-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 20px;
+    }
+
+    .brand-title {
+      font-size: 24px;
+      font-weight: 650;
+      letter-spacing: -0.025em;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: var(--accent-soft);
+      border: 1px solid var(--accent-border);
+      display: grid;
+      place-items: center;
+    }
+
+    .brand-sub {
+      font-size: 14px;
+      color: var(--text-secondary);
+      margin-top: 4px;
+    }
+
+    .palette-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 6px 10px;
+      border-radius: var(--radius-control);
+    }
+
+    .palette-swatches {
+      display: flex;
+      gap: 4px;
+    }
+
+    .palette-swatches span {
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+    }
+
+    /* ============================================================
+       UNIFIED DECISION FILTER RAIL
+       ============================================================ */
+    .filter-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-card);
+      padding: 16px 18px;
+      margin-bottom: 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .filter-intent-block {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .filter-question {
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .chip-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      color: var(--text-secondary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 14px;
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+
+    .divider-row {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .constraints-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+
+    .constraint-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .toggle-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 5px 11px;
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      color: var(--text-secondary);
+      font-size: 12.5px;
+      cursor: pointer;
+      user-select: none;
+      transition: all 0.15s ease;
+    }
+
+    .toggle-pill.active {
+      background: var(--status-cond-bg);
+      border-color: var(--status-cond-border);
+      color: var(--status-cond-text);
+    }
+
+    .summary-counts {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+    }
+
+    .count-dot {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    /* ============================================================
+       GALLERY GRID
+       ============================================================ */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(var(--grid-cols), minmax(0, 1fr));
+      gap: var(--grid-gap);
+    }
+
+    @media (max-width: 1080px) {
+      .gallery-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 640px) {
+      .gallery-grid { grid-template-columns: 1fr; }
+    }
+
+    .chart-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: var(--card-pad);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      cursor: pointer;
+      transition: transform 0.16s ease, border-color 0.16s ease, background 0.16s ease, opacity 0.2s ease;
+      position: relative;
+    }
+
+    .chart-card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+    }
+
+    .chart-card.status-not-recommended {
+      opacity: 0.62;
+    }
+    .chart-card.status-not-recommended:hover {
+      opacity: 0.92;
+    }
+
+    .chart-well {
+      height: var(--preview-h);
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      border-radius: calc(var(--radius-card) - 4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 10px 14px;
+      overflow: hidden;
+    }
+
+    .chart-well svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .card-title {
+      font-size: 14.5px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--text-primary);
+    }
+
+    .card-intent {
+      font-size: 11px;
+      color: var(--text-muted);
+      margin-top: 1px;
+    }
+
+    .status-pill {
+      font-size: 11px;
+      font-weight: 550;
+      padding: 2px 8px;
+      border-radius: var(--radius-pill);
+      white-space: nowrap;
+      border: 1px solid transparent;
+    }
+
+    .pill-recommended {
+      background: var(--status-rec-bg);
+      border-color: var(--status-rec-border);
+      color: var(--status-rec-text);
+    }
+    .pill-conditional {
+      background: var(--status-cond-bg);
+      border-color: var(--status-cond-border);
+      color: var(--status-cond-text);
+    }
+    .pill-not-recommended {
+      background: var(--status-not-bg);
+      border-color: var(--status-not-border);
+      color: var(--status-not-text);
+    }
+
+    .card-reason {
+      font-size: 12.5px;
+      color: var(--text-secondary);
+      line-height: 1.45;
+      display: -webkit-box;
+      -webkit-line-clamp: 3;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .card-reason.warn-text { color: var(--status-not-text); }
+    .card-reason.cond-text { color: var(--status-cond-text); }
+
+    /* ============================================================
+       INSPECTOR DRAWER (SLIDE-OVER)
+       ============================================================ */
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.65);
+      backdrop-filter: blur(4px);
+      z-index: 60;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    .drawer-backdrop.open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .inspector-drawer {
+      position: fixed;
+      top: 0;
+      right: 0;
+      width: min(560px, 100vw);
+      height: 100vh;
+      background: var(--bg-surface);
+      border-left: 1px solid var(--border-strong);
+      z-index: 70;
+      transform: translateX(100%);
+      transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .inspector-drawer.open {
+      transform: translateX(0);
+    }
+
+    .drawer-header {
+      padding: 18px 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .close-btn {
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 16px;
+      display: grid;
+      place-items: center;
+    }
+    .close-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+
+    .drawer-body {
+      padding: 20px 22px 40px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .inspector-preview {
+      height: 210px;
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-card);
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .inspector-preview svg { width: 100%; height: 100%; }
+
+    .honest-callout {
+      padding: 12px 14px;
+      border-radius: 10px;
+      font-size: 13px;
+      line-height: 1.45;
+      border: 1px solid var(--border-subtle);
+    }
+
+    .section-title {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .two-col-lists {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .mini-box {
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 12px;
+    }
+
+    .mini-box ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+
+    .mini-box li::before {
+      content: "• ";
+      color: var(--accent-text);
+      font-weight: 700;
+    }
+
+    .link-chip-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .semantic-link {
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 10px;
+      display: grid;
+      grid-template-columns: 68px 1fr auto;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      text-align: left;
+      transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+    }
+
+    .semantic-link:hover {
+      border-color: var(--accent-border);
+      background: var(--bg-elevated);
+      transform: translateX(2px);
+    }
+
+    .semantic-thumb {
+      width: 68px;
+      height: 40px;
+      background: var(--bg-canvas);
+      border: 1px solid var(--border-subtle);
+      border-radius: 6px;
+      padding: 4px 5px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .semantic-thumb svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .semantic-link strong {
+      font-size: 13px;
+      color: var(--accent-text);
+      display: block;
+    }
+
+    .semantic-link span {
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+  </style>
+</head>
+<body>
+  <!-- TOP DESIGN DIRECTION EXPLORER BAR -->
+  <div class="meta-bar">
+    <div class="meta-left">
+      <span class="meta-badge">SALLY UX · DESIGN EXPLORER</span>
+      <span>Test dark-first palette, soft corners &amp; density live</span>
+    </div>
+    <div class="meta-controls">
+      <div class="segmented" role="group" aria-label="Color direction">
+        <button class="seg-btn" data-set-theme="precision-cyan">
+          <span class="swatch-dot" style="background:#22d3ee"></span>Precision Cyan
+        </button>
+        <button class="seg-btn" data-set-theme="studio-amber">
+          <span class="swatch-dot" style="background:#f59e0b"></span>Studio Amber
+        </button>
+        <button class="seg-btn active" data-set-theme="tactile-cobalt">
+          <span class="swatch-dot" style="background:#60a5fa"></span>Tactile Cobalt
+        </button>
+      </div>
+      <div class="segmented" role="group" aria-label="Card density">
+        <button class="seg-btn" data-set-density="balanced">Balanced (3-Col)</button>
+        <button class="seg-btn active" data-set-density="compact">Dense (4-Col)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN SINGLE-PAGE APP PROTOTYPE -->
+  <main class="app-container">
+    <header class="app-header">
+      <div>
+        <h1 class="brand-title">
+          <span class="brand-mark">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="8" width="3" height="6" rx="1" fill="var(--c1)"/>
+              <rect x="6.5" y="4" width="3" height="10" rx="1" fill="var(--c2)"/>
+              <rect x="11" y="2" width="3" height="12" rx="1" fill="var(--c3)"/>
+            </svg>
+          </span>
+          data-charts
+        </h1>
+        <p class="brand-sub">Pick a goal and your data constraints to see which charts fit—and which ones break.</p>
+      </div>
+    </header>
+
+    <!-- UNIFIED DECISION BAR -->
+    <section class="filter-panel" aria-label="Chart decision filters">
+      <div class="filter-intent-block">
+        <h2 class="filter-question">What do you want to visualize?</h2>
+        <div class="chip-group" id="intent-chips">
+          <button class="chip active" data-intent="all">All 10 Core</button>
+          <button class="chip" data-intent="comparison">Compare categories</button>
+          <button class="chip" data-intent="change-over-time">Change over time</button>
+          <button class="chip" data-intent="part-to-whole">Part of a whole</button>
+          <button class="chip" data-intent="distribution">Distribution &amp; spread</button>
+          <button class="chip" data-intent="correlation">Relationship</button>
+        </div>
+      </div>
+      <div class="divider-row">
+        <div class="constraints-group">
+          <div class="constraint-item">
+            <span style="color:var(--text-muted)">Categories:</span>
+            <div class="segmented" id="cat-count">
+              <button class="seg-btn active" data-cats="few">Few (2–5)</button>
+              <button class="seg-btn" data-cats="medium">Medium (6–15)</button>
+              <button class="seg-btn" data-cats="many">Many (15+)</button>
+            </div>
+          </div>
+          <button class="toggle-pill" id="neg-toggle" type="button">
+            <span>±</span> Has negative values
+          </button>
+        </div>
+        <div class="summary-counts" id="summary-counts"></div>
+      </div>
+    </section>
+
+    <!-- CHART GALLERY -->
+    <section class="gallery-grid" id="gallery-grid" aria-label="Chart recommendations"></section>
+  </main>
+
+  <!-- DETAIL INSPECTOR DRAWER -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="inspector-drawer" id="inspector-drawer" aria-label="Chart inspector">
+    <div class="drawer-header">
+      <div>
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+          <h2 id="insp-title" style="font-size:19px;font-weight:650;letter-spacing:-0.02em"></h2>
+          <span id="insp-badge" class="status-pill"></span>
+        </div>
+        <p id="insp-intent" style="font-size:12.5px;color:var(--text-muted);margin-top:2px"></p>
+      </div>
+      <button class="close-btn" id="close-drawer" aria-label="Close inspector">✕</button>
+    </div>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
+
+  <script>
+    const CHARTS = [
+      {
+        id: "bar-chart",
+        name: "Bar Chart",
+        intentLabel: "Compare categories",
+        intents: ["comparison", "ranking"],
+        maxIdeal: 15,
+        maxCaution: 30,
+        supportsNeg: "yes",
+        summary: "Compares values across categories using horizontal bars whose lengths are easy to judge accurately.",
+        pros: ["Most accurate length comparison on a shared zero baseline", "Long category names stay horizontal and readable", "Handles negative values naturally"],
+        cons: ["Less intuitive than vertical columns for time series", "Gets tall above ~25 items without Top-N grouping"],
+        dos: ["Always start the value axis at zero", "Sort bars from largest to smallest"],
+        donts: ["Do not truncate zero to exaggerate small gaps", "Avoid random rainbow colors per bar"],
+        links: [
+          { id: "line-chart", label: "Line Chart", note: "Better when categories are points in time" },
+          { id: "treemap", label: "Treemap", note: "Scales better for 30+ part-to-whole items" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="52" y1="12" x2="52" y2="98" stroke="var(--chart-axis)" stroke-width="1"/>
+            <line x1="110" y1="12" x2="110" y2="98" stroke="var(--chart-grid)" stroke-dasharray="2 3"/>
+            <line x1="168" y1="12" x2="168" y2="98" stroke="var(--chart-grid)" stroke-dasharray="2 3"/>
+            <line x1="226" y1="12" x2="226" y2="98" stroke="var(--chart-grid)" stroke-dasharray="2 3"/>
+            <rect x="52" y="16" width="166" height="14" rx="4" fill="var(--c1)"/>
+            <rect x="52" y="36" width="128" height="14" rx="4" fill="var(--c1)" fill-opacity="0.72"/>
+            <rect x="52" y="56" width="96" height="14" rx="4" fill="var(--c1)" fill-opacity="0.52"/>
+            <rect x="52" y="76" width="58" height="14" rx="4" fill="var(--c1)" fill-opacity="0.34"/>
+            <rect x="14" y="20" width="30" height="5" rx="2.5" fill="var(--text-muted)" fill-opacity="0.55"/>
+            <rect x="20" y="40" width="24" height="5" rx="2.5" fill="var(--text-muted)" fill-opacity="0.45"/>
+            <rect x="10" y="60" width="34" height="5" rx="2.5" fill="var(--text-muted)" fill-opacity="0.45"/>
+            <rect x="24" y="80" width="20" height="5" rx="2.5" fill="var(--text-muted)" fill-opacity="0.35"/>
+          </svg>`
+      },
+      {
+        id: "line-chart",
+        name: "Line Chart",
+        intentLabel: "Change over time",
+        intents: ["change-over-time", "comparison"],
+        maxIdeal: 4,
+        maxCaution: 6,
+        supportsNeg: "yes",
+        summary: "Connects ordered time points with continuous lines — the gold standard for trends, pace of change, and seasonality.",
+        pros: ["Handles dozens or hundreds of time points cleanly", "Slope makes pace of change immediately intuitive", "Does not require a zero baseline"],
+        cons: ["Becomes a tangled spaghetti chart beyond ~5 overlapping lines", "Connecting missing gaps implies false continuity"],
+        dos: ["Label lines directly at the right end", "Break or dash lines across missing dates"],
+        donts: ["Never connect unordered categories with a line", "Avoid dual Y-axes with arbitrary scales"],
+        links: [
+          { id: "area-chart", label: "Area Chart", note: "Better for emphasizing single-series volume" },
+          { id: "heatmap", label: "Heatmap", note: "Scales better when comparing 10+ series over time" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="18" y1="24" x2="226" y2="24" stroke="var(--chart-grid)"/>
+            <line x1="18" y1="54" x2="226" y2="54" stroke="var(--chart-grid)"/>
+            <line x1="18" y1="84" x2="226" y2="84" stroke="var(--chart-axis)"/>
+            <path d="M22 76 L62 62 L102 68 L142 40 L182 46 L222 20" stroke="var(--c1)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M22 80 L62 74 L102 58 L142 62 L182 54 L222 44" stroke="var(--c2)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.8"/>
+            <circle cx="222" cy="20" r="3.5" fill="var(--c1)"/>
+            <circle cx="222" cy="44" r="3" fill="var(--c2)"/>
+          </svg>`
+      },
+      {
+        id: "donut-chart",
+        name: "Donut Chart",
+        intentLabel: "Part of a whole",
+        intents: ["part-to-whole"],
+        maxIdeal: 4,
+        maxCaution: 5,
+        supportsNeg: "no",
+        summary: "Shows how 2 to 5 parts add up to 100%, with space in the center for a headline total.",
+        pros: ["Center hole holds a clear KPI total", "Compact and approachable in dashboard cards"],
+        cons: ["Falls apart quickly above 5 slices or when values are close", "Cannot show negative values"],
+        dos: ["Order slices clockwise from 12 o'clock, largest first", "Keep total slices to 5 or fewer"],
+        donts: ["Never use for 10+ categories — switch to Bar Chart", "Never compare two donuts side by side"],
+        links: [
+          { id: "bar-chart", label: "Bar Chart", note: "Better when you have >5 categories or similar values" },
+          { id: "treemap", label: "Treemap", note: "Scales better for 10+ part-to-whole items" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <g transform="translate(120,55)">
+              <circle r="36" stroke="var(--c1)" stroke-width="14" stroke-dasharray="105 226" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c2)" stroke-width="14" stroke-dasharray="62 226" stroke-dashoffset="-108" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c3)" stroke-width="14" stroke-dasharray="38 226" stroke-dashoffset="-173" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c4)" stroke-width="14" stroke-dasharray="14 226" stroke-dashoffset="-214" transform="rotate(-90)"/>
+              <text x="0" y="4" text-anchor="middle" fill="var(--text-primary)" font-size="13" font-weight="600" font-family="var(--font-mono)">100%</text>
+            </g>
+          </svg>`
+      },
+      {
+        id: "area-chart",
+        name: "Area Chart",
+        intentLabel: "Change over time",
+        intents: ["change-over-time"],
+        maxIdeal: 1,
+        maxCaution: 2,
+        supportsNeg: "limited",
+        summary: "A line chart shaded below the curve to emphasize cumulative volume or magnitude over time.",
+        pros: ["Communicates volume viscerally for a single KPI", "Clean, modern silhouette on summary cards"],
+        cons: ["Overlapping 3+ areas muddies colors", "Must start at zero — truncated axes distort area"],
+        dos: ["Anchor Y-axis at zero", "Use a subtle top-to-bottom gradient fill"],
+        donts: ["Do not overlap 3+ semi-transparent series"],
+        links: [
+          { id: "line-chart", label: "Line Chart", note: "Better for comparing 2–5 series without overlap" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <defs>
+              <linearGradient id="areaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="var(--c1)" stop-opacity="0.38"/>
+                <stop offset="100%" stop-color="var(--c1)" stop-opacity="0.02"/>
+              </linearGradient>
+            </defs>
+            <line x1="18" y1="88" x2="226" y2="88" stroke="var(--chart-axis)"/>
+            <path d="M22 88 L22 72 L62 56 L102 62 L142 36 L182 42 L222 22 L222 88 Z" fill="url(#areaGrad)"/>
+            <path d="M22 72 L62 56 L102 62 L142 36 L182 42 L222 22" stroke="var(--c1)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>`
+      },
+      {
+        id: "stacked-bar-chart",
+        name: "Stacked Bar Chart",
+        intentLabel: "Part of a whole",
+        intents: ["part-to-whole", "comparison"],
+        maxIdeal: 12,
+        maxCaution: 20,
+        supportsNeg: "limited",
+        summary: "Splits bars into colored segments to compare both totals and part-to-whole mixes across groups.",
+        pros: ["Beats putting multiple pie charts side by side", "Shows overall total and baseline segment clearly"],
+        cons: ["Middle segments lack a flat baseline", "Gets noisy beyond 4–5 segments"],
+        dos: ["Put the most important segment first against zero", "Limit to 2–5 segments"],
+        donts: ["Do not stack 7+ tiny slices"],
+        links: [
+          { id: "bar-chart", label: "Bar Chart", note: "Simpler when you only compare one total per category" },
+          { id: "heatmap", label: "Heatmap", note: "Scales better when both groups and segments grow large" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="28" y1="90" x2="220" y2="90" stroke="var(--chart-axis)"/>
+            <rect x="40" y="54" width="24" height="36" rx="2" fill="var(--c1)"/>
+            <rect x="40" y="34" width="24" height="19" rx="2" fill="var(--c2)"/>
+            <rect x="40" y="20" width="24" height="13" rx="2" fill="var(--c3)"/>
+
+            <rect x="82" y="48" width="24" height="42" rx="2" fill="var(--c1)"/>
+            <rect x="82" y="24" width="24" height="23" rx="2" fill="var(--c2)"/>
+            <rect x="82" y="14" width="24" height="9" rx="2" fill="var(--c3)"/>
+
+            <rect x="124" y="60" width="24" height="30" rx="2" fill="var(--c1)"/>
+            <rect x="124" y="38" width="24" height="21" rx="2" fill="var(--c2)"/>
+            <rect x="124" y="26" width="24" height="11" rx="2" fill="var(--c3)"/>
+
+            <rect x="166" y="44" width="24" height="46" rx="2" fill="var(--c1)"/>
+            <rect x="166" y="26" width="24" height="17" rx="2" fill="var(--c2)"/>
+            <rect x="166" y="16" width="24" height="9" rx="2" fill="var(--c3)"/>
+          </svg>`
+      },
+      {
+        id: "treemap",
+        name: "Treemap",
+        intentLabel: "Part of a whole",
+        intents: ["part-to-whole", "comparison"],
+        maxIdeal: 60,
+        maxCaution: 120,
+        supportsNeg: "no",
+        summary: "Fills a rectangle with proportional nested tiles — built for 10 to 100+ part-to-whole items or hierarchies.",
+        pros: ["Handles dozens of items where donuts fail", "Shows nested parent-child groupings compactly"],
+        cons: ["Hard to compare exact areas across different aspect ratios", "Cannot represent negative values"],
+        dos: ["Keep hierarchy to 2–3 levels max", "Color by parent group or a secondary metric"],
+        donts: ["Skip for fewer than 6 items — a bar chart is clearer"],
+        links: [
+          { id: "bar-chart", label: "Bar Chart", note: "Better when exact ranking matters more than compact space" },
+          { id: "donut-chart", label: "Donut Chart", note: "Simpler when you only have 2–4 shares" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <rect x="18" y="12" width="104" height="54" rx="5" fill="var(--c1)" fill-opacity="0.88"/>
+            <rect x="18" y="70" width="66" height="28" rx="5" fill="var(--c1)" fill-opacity="0.48"/>
+            <rect x="88" y="70" width="34" height="28" rx="5" fill="var(--c1)" fill-opacity="0.28"/>
+            <rect x="126" y="12" width="56" height="48" rx="5" fill="var(--c2)" fill-opacity="0.85"/>
+            <rect x="186" y="12" width="36" height="48" rx="5" fill="var(--c2)" fill-opacity="0.48"/>
+            <rect x="126" y="64" width="60" height="34" rx="5" fill="var(--c3)" fill-opacity="0.78"/>
+            <rect x="190" y="64" width="32" height="16" rx="4" fill="var(--c4)" fill-opacity="0.78"/>
+            <rect x="190" y="83" width="32" height="15" rx="4" fill="var(--c4)" fill-opacity="0.42"/>
+          </svg>`
+      },
+      {
+        id: "histogram",
+        name: "Histogram",
+        intentLabel: "Distribution & spread",
+        intents: ["distribution"],
+        maxIdeal: 1,
+        maxCaution: 2,
+        supportsNeg: "yes",
+        summary: "Groups a continuous numeric column into adjacent bins to reveal peaks, spread, gaps, and skewed tails.",
+        pros: ["Reveals the real shape averages hide", "Scales from 50 to millions of rows"],
+        cons: ["Bin width choices change how the shape looks", "Cannot cleanly overlay 3+ groups"],
+        dos: ["Keep bins touching to signal a continuous scale", "Start count axis at zero"],
+        donts: ["Do not confuse with a categorical bar chart"],
+        links: [
+          { id: "box-plot", label: "Box Plot", note: "Better for comparing distributions across 3+ groups" },
+          { id: "bar-chart", label: "Bar Chart", note: "Often confused: use Bar Chart for named categories" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="20" y1="92" x2="222" y2="92" stroke="var(--chart-axis)"/>
+            <rect x="28" y="78" width="22" height="14" rx="1.5" fill="var(--c1)" fill-opacity="0.45"/>
+            <rect x="51" y="60" width="22" height="32" rx="1.5" fill="var(--c1)" fill-opacity="0.65"/>
+            <rect x="74" y="34" width="22" height="58" rx="1.5" fill="var(--c1)" fill-opacity="0.85"/>
+            <rect x="97" y="18" width="22" height="74" rx="1.5" fill="var(--c1)"/>
+            <rect x="120" y="28" width="22" height="64" rx="1.5" fill="var(--c1)" fill-opacity="0.88"/>
+            <rect x="143" y="52" width="22" height="40" rx="1.5" fill="var(--c1)" fill-opacity="0.68"/>
+            <rect x="166" y="72" width="22" height="20" rx="1.5" fill="var(--c1)" fill-opacity="0.48"/>
+            <rect x="189" y="82" width="22" height="10" rx="1.5" fill="var(--c1)" fill-opacity="0.32"/>
+          </svg>`
+      },
+      {
+        id: "box-plot",
+        name: "Box Plot",
+        intentLabel: "Distribution & spread",
+        intents: ["distribution", "comparison"],
+        maxIdeal: 12,
+        maxCaution: 20,
+        supportsNeg: "yes",
+        summary: "Summarizes median, middle 50%, typical range whiskers, and outliers — ideal for comparing spread across groups.",
+        pros: ["Compares 10+ group distributions cleanly", "Separates typical values from extreme outliers"],
+        cons: ["Hides bimodal (two-peak) shapes inside the box", "Needs a brief key for non-technical readers"],
+        dos: ["Sort groups by median", "Highlight outlier dots clearly"],
+        donts: ["Do not use with fewer than ~10 points per group"],
+        links: [
+          { id: "histogram", label: "Histogram", note: "Better for inspecting one group's full shape" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="20" y1="92" x2="222" y2="92" stroke="var(--chart-axis)"/>
+            ${[
+              { x: 56, top: 24, q3: 38, med: 52, q1: 68, bot: 82, out: 14, c: "var(--c1)" },
+              { x: 120, top: 30, q3: 46, med: 58, q1: 74, bot: 86, out: null, c: "var(--c2)" },
+              { x: 184, top: 18, q3: 32, med: 44, q1: 60, bot: 76, out: 88, c: "var(--c3)" }
+            ].map(b => `
+              <line x1="${b.x}" y1="${b.top}" x2="${b.x}" y2="${b.bot}" stroke="${b.c}" stroke-width="1.6"/>
+              <line x1="${b.x-9}" y1="${b.top}" x2="${b.x+9}" y2="${b.top}" stroke="${b.c}" stroke-width="1.6"/>
+              <line x1="${b.x-9}" y1="${b.bot}" x2="${b.x+9}" y2="${b.bot}" stroke="${b.c}" stroke-width="1.6"/>
+              <rect x="${b.x-15}" y="${b.q3}" width="30" height="${b.q1-b.q3}" rx="3" fill="${b.c}" fill-opacity="0.24" stroke="${b.c}" stroke-width="1.6"/>
+              <line x1="${b.x-15}" y1="${b.med}" x2="${b.x+15}" y2="${b.med}" stroke="var(--text-primary)" stroke-width="2"/>
+              ${b.out ? `<circle cx="${b.x}" cy="${b.out}" r="3" fill="var(--c4)"/>` : ""}
+            `).join("")}
+          </svg>`
+      },
+      {
+        id: "scatterplot",
+        name: "Scatterplot",
+        intentLabel: "Relationship",
+        intents: ["correlation", "distribution"],
+        maxIdeal: 4,
+        maxCaution: 6,
+        supportsNeg: "yes",
+        summary: "Plots two numeric variables as dots to reveal correlations, clusters, gaps, and standout outliers.",
+        pros: ["Shows every record honestly without hiding clusters", "Color can encode a 3rd categorical group"],
+        cons: ["Overplots into solid blobs on 10,000+ rows", "Easy to confuse correlation with causation"],
+        dos: ["Use semi-transparent dots when points overlap", "Annotate key outliers directly"],
+        donts: ["Do not force zero axes if points cluster tightly away from zero"],
+        links: [
+          { id: "heatmap", label: "Heatmap", note: "Better for dense 2D grids or massive counts" }
+        ],
+        svg: () => `
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="24" y1="92" x2="224" y2="92" stroke="var(--chart-axis)"/>
+            <line x1="24" y1="14" x2="24" y2="92" stroke="var(--chart-axis)"/>
+            <line x1="34" y1="82" x2="212" y2="24" stroke="var(--text-muted)" stroke-dasharray="3 4" stroke-opacity="0.5"/>
+            ${[
+              [42,80,"var(--c1)"],[56,74,"var(--c1)"],[64,68,"var(--c1)"],[78,72,"var(--c1)"],
+              [92,62,"var(--c1)"],[108,54,"var(--c2)"],[118,58,"var(--c2)"],[132,48,"var(--c2)"],
+              [148,44,"var(--c2)"],[160,36,"var(--c2)"],[178,34,"var(--c3)"],[192,26,"var(--c3)"],
+              [206,22,"var(--c3)"],[142,76,"var(--c4)"]
+            ].map(([x,y,c]) => `<circle cx="${x}" cy="${y}" r="4" fill="${c}" fill-opacity="0.82"/>`).join("")}
+          </svg>`
+      },
+      {
+        id: "heatmap",
+        name: "Heatmap",
+        intentLabel: "Relationship",
+        intents: ["correlation", "comparison", "change-over-time"],
+        maxIdeal: 30,
+        maxCaution: 50,
+        supportsNeg: "yes",
+        summary: "Encodes values across a 2D row-by-column grid using color intensity to spot hot spots and cohorts fast.",
+        pros: ["Compresses hundreds of cells into one scannable pattern", "Eliminates multi-series bar clutter"],
+        cons: ["Color shades are less exact than bar lengths", "Bad palettes (rainbows) distort perception"],
+        dos: ["Order rows and columns logically so clusters emerge", "Use a single-hue sequential or centered diverging palette"],
+        donts: ["Never use rainbow palettes"],
+        links: [
+          { id: "bar-chart", label: "Bar Chart", note: "Better when you only have one category dimension" },
+          { id: "treemap", label: "Treemap", note: "Often confused: Treemap encodes AREA, Heatmap encodes COLOR" }
+        ],
+        svg: () => {
+          const ops = [
+            [0.15, 0.35, 0.65, 0.85, 0.45, 0.20],
+            [0.25, 0.55, 0.95, 0.78, 0.60, 0.30],
+            [0.40, 0.70, 0.50, 0.35, 0.88, 0.72],
+            [0.18, 0.28, 0.42, 0.62, 0.92, 0.80]
+          ];
+          let rects = "";
+          ops.forEach((row, r) => row.forEach((op, c) => {
+            rects += `<rect x="${26 + c*32}" y="${14 + r*21}" width="28" height="17" rx="3.5" fill="var(--c1)" fill-opacity="${op}"/>`;
+          }));
+          return `<svg viewBox="0 0 240 110" fill="none">${rects}</svg>`;
+        }
+      }
+    ];
+
+    const state = { intent: "all", cats: "few", neg: false };
+
+    function scoreChart(chart) {
+      const catNum = state.cats === "few" ? 4 : state.cats === "medium" ? 10 : 20;
+
+      if (state.neg && chart.supportsNeg === "no") {
+        return {
+          status: "not-recommended",
+          label: "Not recommended",
+          reason: `Cannot represent negative values honestly — try Bar Chart or Diverging Bar.`
+        };
+      }
+      if (state.intent !== "all" && !chart.intents.includes(state.intent)) {
+        return {
+          status: "not-recommended",
+          label: "Not recommended",
+          reason: `Designed for ${chart.intentLabel.toLowerCase()}, not your selected goal.`
+        };
+      }
+      if (chart.id === "donut-chart" && catNum > 5) {
+        return {
+          status: "not-recommended",
+          label: "Not recommended",
+          reason: `${catNum}+ slices turn a donut into unreadable slivers — try Bar Chart or Treemap.`
+        };
+      }
+      if (chart.id === "treemap" && catNum <= 5) {
+        return {
+          status: "conditional",
+          label: "Conditional",
+          reason: `With only 2–5 categories, a Bar Chart or Donut is simpler and cleaner.`
+        };
+      }
+      if (state.neg && chart.supportsNeg === "limited") {
+        return {
+          status: "conditional",
+          label: "Conditional",
+          reason: `Works with negative values only with careful baseline styling.`
+        };
+      }
+      if (catNum > chart.maxCaution && chart.id !== "line-chart" && chart.id !== "histogram" && chart.id !== "area-chart" && chart.id !== "scatterplot") {
+        return {
+          status: "not-recommended",
+          label: "Not recommended",
+          reason: `Too many categories (${catNum}+) overcrowd this layout.`
+        };
+      }
+      if (catNum > chart.maxIdeal && chart.id === "bar-chart") {
+        return {
+          status: "conditional",
+          label: "Conditional",
+          reason: `15+ categories get tall — consider Top-N grouping or a Dot Plot.`
+        };
+      }
+      return {
+        status: "recommended",
+        label: "Recommended",
+        reason: chart.summary
+      };
+    }
+
+    const orderWeight = { "recommended": 0, "conditional": 1, "not-recommended": 2 };
+
+    function render(animate = false) {
+      const grid = document.getElementById("gallery-grid");
+
+      // FLIP: 1. Record FIRST positions of existing cards
+      const firstRects = new Map();
+      if (animate && !window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+        grid.querySelectorAll(".chart-card[data-open]").forEach(el => {
+          firstRects.set(el.dataset.open, el.getBoundingClientRect());
+        });
+      }
+
+      const scored = CHARTS.map(c => ({ chart: c, eval: scoreChart(c) }))
+        .sort((a, b) => orderWeight[a.eval.status] - orderWeight[b.eval.status]);
+
+      const counts = { recommended: 0, conditional: 0, "not-recommended": 0 };
+      scored.forEach(s => counts[s.eval.status]++);
+
+      document.getElementById("summary-counts").innerHTML = `
+        <span class="count-dot" style="color:var(--status-rec-text)">● ${counts.recommended} fit</span>
+        <span class="count-dot" style="color:var(--status-cond-text)">● ${counts.conditional} caution</span>
+        <span class="count-dot" style="color:var(--status-not-text)">● ${counts["not-recommended"]} avoid</span>
+      `;
+
+      grid.innerHTML = scored.map(({ chart, eval: ev }) => `
+        <article class="chart-card status-${ev.status}" data-open="${chart.id}" tabindex="0" role="button">
+          <div class="chart-well">${chart.svg()}</div>
+          <div class="card-head">
+            <div>
+              <div class="card-title">${chart.name}</div>
+              <div class="card-intent">${chart.intentLabel}</div>
+            </div>
+            <span class="status-pill pill-${ev.status}">${ev.label}</span>
+          </div>
+          <p class="card-reason ${ev.status === 'not-recommended' ? 'warn-text' : ev.status === 'conditional' ? 'cond-text' : ''}">
+            ${ev.reason}
+          </p>
+        </article>
+      `).join("");
+
+      // FLIP: 2. Measure LAST, 3. INVERT, 4. PLAY smooth transform
+      if (firstRects.size > 0) {
+        const cards = grid.querySelectorAll(".chart-card[data-open]");
+        cards.forEach(el => {
+          const first = firstRects.get(el.dataset.open);
+          if (!first) return;
+          const last = el.getBoundingClientRect();
+          const dx = first.left - last.left;
+          const dy = first.top - last.top;
+          if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+            el.style.transition = "none";
+            el.style.transform = `translate(${dx}px, ${dy}px)`;
+          }
+        });
+        // Force layout reflow, then animate to natural position
+        grid.offsetHeight;
+        cards.forEach(el => {
+          if (el.style.transform) {
+            el.style.transition = "transform 340ms cubic-bezier(0.22, 1, 0.36, 1), opacity 220ms ease, border-color 160ms ease, background 160ms ease";
+            el.style.transform = "";
+            el.addEventListener("transitionend", function cleanup(e) {
+              if (e.propertyName === "transform") {
+                el.style.transition = "";
+                el.removeEventListener("transitionend", cleanup);
+              }
+            });
+          }
+        });
+      }
+
+      grid.querySelectorAll("[data-open]").forEach(el => {
+        el.addEventListener("click", () => openInspector(el.dataset.open));
+      });
+    }
+
+    function openInspector(chartId) {
+      const chart = CHARTS.find(c => c.id === chartId);
+      if (!chart) return;
+      const ev = scoreChart(chart);
+
+      document.getElementById("insp-title").textContent = chart.name;
+      const badge = document.getElementById("insp-badge");
+      badge.className = `status-pill pill-${ev.status}`;
+      badge.textContent = ev.label;
+      document.getElementById("insp-intent").textContent = chart.intentLabel;
+
+      const calloutStyle = ev.status === "not-recommended"
+        ? "background:var(--status-not-bg);border-color:var(--status-not-border);color:var(--status-not-text)"
+        : ev.status === "conditional"
+        ? "background:var(--status-cond-bg);border-color:var(--status-cond-border);color:var(--status-cond-text)"
+        : "background:var(--status-rec-bg);border-color:var(--status-rec-border);color:var(--status-rec-text)";
+
+      document.getElementById("drawer-body").innerHTML = `
+        <div class="inspector-preview">${chart.svg()}</div>
+        <div class="honest-callout" style="${calloutStyle}">${ev.reason}</div>
+        <div class="two-col-lists">
+          <div class="mini-box">
+            <div class="section-title">Strengths</div>
+            <ul>${chart.pros.map(p => `<li>${p}</li>`).join("")}</ul>
+          </div>
+          <div class="mini-box">
+            <div class="section-title">Watch out for</div>
+            <ul>${chart.cons.map(c => `<li>${c}</li>`).join("")}</ul>
+          </div>
+        </div>
+        <div class="two-col-lists">
+          <div class="mini-box">
+            <div class="section-title">Do</div>
+            <ul>${chart.dos.map(d => `<li>${d}</li>`).join("")}</ul>
+          </div>
+          <div class="mini-box">
+            <div class="section-title">Don't</div>
+            <ul>${chart.donts.map(d => `<li>${d}</li>`).join("")}</ul>
+          </div>
+        </div>
+        <div>
+          <div class="section-title">Related &amp; Better Alternatives</div>
+          <div class="link-chip-list">
+            ${chart.links.map(l => {
+              const target = CHARTS.find(c => c.id === l.id);
+              return `
+              <button class="semantic-link" data-jump="${l.id}" type="button">
+                <span class="semantic-thumb">${target ? target.svg() : ""}</span>
+                <div><strong>${l.label}</strong><span>${l.note}</span></div>
+                <span style="color:var(--text-muted)">→</span>
+              </button>
+            `;
+            }).join("")}
+          </div>
+        </div>
+      `;
+
+      document.querySelectorAll("[data-jump]").forEach(btn => {
+        btn.addEventListener("click", () => openInspector(btn.dataset.jump));
+      });
+
+      document.getElementById("drawer-backdrop").classList.add("open");
+      document.getElementById("inspector-drawer").classList.add("open");
+    }
+
+    function closeInspector() {
+      document.getElementById("drawer-backdrop").classList.remove("open");
+      document.getElementById("inspector-drawer").classList.remove("open");
+    }
+
+    // Wire meta controls
+    document.querySelectorAll("[data-set-theme]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.documentElement.dataset.theme = btn.dataset.setTheme;
+        document.querySelectorAll("[data-set-theme]").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    document.querySelectorAll("[data-set-density]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        document.documentElement.dataset.density = btn.dataset.setDensity;
+        document.querySelectorAll("[data-set-density]").forEach(b => b.classList.toggle("active", b === btn));
+      });
+    });
+
+    // Wire filters
+    document.querySelectorAll("#intent-chips .chip").forEach(chip => {
+      chip.addEventListener("click", () => {
+        state.intent = chip.dataset.intent;
+        document.querySelectorAll("#intent-chips .chip").forEach(c => c.classList.toggle("active", c === chip));
+        render(true);
+      });
+    });
+
+    document.querySelectorAll("#cat-count .seg-btn").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.cats = btn.dataset.cats;
+        document.querySelectorAll("#cat-count .seg-btn").forEach(b => b.classList.toggle("active", b === btn));
+        render(true);
+      });
+    });
+
+    document.getElementById("neg-toggle").addEventListener("click", function() {
+      state.neg = !state.neg;
+      this.classList.toggle("active", state.neg);
+      render(true);
+    });
+
+    document.getElementById("close-drawer").addEventListener("click", closeInspector);
+    document.getElementById("drawer-backdrop").addEventListener("click", closeInspector);
+    document.addEventListener("keydown", e => { if (e.key === "Escape") closeInspector(); });
+
+    render();
+  </script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+- (outcome) Zielgruppe geschärft: UI/UX-Designer, Solo-Devs und POs; Phase 1 = bessere, interaktive Alternative zum DataViz Catalogue; Phase 2 = eigener Daten-Upload als Extra.
+- (dynamic) Sally und Sofia clashten über Phase 1 vs. Data-First; Winston und Amelia warnen vor Chart-Library- und CSV-Realität.
+- (outcome) Code-Export komplett gestrichen. Fokus auf schicke, polierte UI; User erwägt Apache ECharts statt D3/Observable Plot.
+- (outcome) Apache ECharts (modular + eigenes Theme) gesetzt; User fordert echten, schlanken MVP-Schnitt und klare Phasen statt alles auf einmal (Schlecht-vs-Gut-Morphing nicht blind in MVP).
+- (outcome) 4-Phasen-Schnitt bestätigt. Phase 1 bleibt rein intern (kein öffentlicher Launch, kein Profit-Druck); öffentlicher Release erst, wenn das Produkt genug Substanz hat.
+- (outcome) Kickoff abgeschlossen: Vite+React+TypeScript+Tailwind+Vitest+Apache ECharts (modular + eigenes Theme), einseitiger Gallery-First Explorer, Code-Export gestrichen, 4-Phasen-Plan (Phase 1 intern, öffentlicher Release ab Phase 2). Alle Beschlüsse in _bmad-output/project-guidelines.md festgehalten.

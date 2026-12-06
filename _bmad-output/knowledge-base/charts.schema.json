@@ -1,0 +1,258 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://data-charts.local/schemas/charts.schema.json",
+  "title": "Interactive Chart Advisor Knowledge Base",
+  "description": "Single source of truth for chart metadata, plain-language guidance, decision scoring rules, and typed semantic relationships.",
+  "type": "object",
+  "required": ["version", "generatedAt", "sources", "intents", "charts"],
+  "additionalProperties": false,
+  "properties": {
+    "version": { "type": "string" },
+    "generatedAt": { "type": "string", "format": "date" },
+    "sources": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "author", "url"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "author": { "type": "string" },
+          "url": { "type": "string" }
+        }
+      }
+    },
+    "intents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "label", "plainQuestion", "description"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "enum": [
+              "comparison",
+              "ranking",
+              "change-over-time",
+              "part-to-whole",
+              "distribution",
+              "correlation",
+              "deviation",
+              "flow",
+              "spatial"
+            ]
+          },
+          "label": { "type": "string" },
+          "plainQuestion": { "type": "string" },
+          "description": { "type": "string" }
+        }
+      }
+    },
+    "charts": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "aliases",
+          "domainClass",
+          "primaryIntent",
+          "secondaryIntents",
+          "tier",
+          "phase",
+          "isPilot",
+          "sources",
+          "echartsSupport",
+          "summary",
+          "whenToUse",
+          "pros",
+          "cons",
+          "dos",
+          "donts",
+          "commonMistakes",
+          "dataRequirements",
+          "decisionRules",
+          "relationships"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-z0-9-]+$" },
+          "name": { "type": "string" },
+          "aliases": { "type": "array", "items": { "type": "string" } },
+          "domainClass": { "type": "string", "enum": ["data", "spatial"] },
+          "primaryIntent": {
+            "type": "string",
+            "enum": [
+              "comparison",
+              "ranking",
+              "change-over-time",
+              "part-to-whole",
+              "distribution",
+              "correlation",
+              "deviation",
+              "flow",
+              "spatial"
+            ]
+          },
+          "secondaryIntents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "comparison",
+                "ranking",
+                "change-over-time",
+                "part-to-whole",
+                "distribution",
+                "correlation",
+                "deviation",
+                "flow",
+                "spatial"
+              ]
+            }
+          },
+          "tier": { "type": "string", "enum": ["core", "extended", "specialized"] },
+          "phase": { "type": "integer", "enum": [1, 2, 3, 4] },
+          "isPilot": { "type": "boolean" },
+          "sources": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "dataviz-catalogue",
+                "visual-vocabulary",
+                "data-to-viz",
+                "graphic-continuum",
+                "chart-chooser"
+              ]
+            }
+          },
+          "echartsSupport": {
+            "type": "string",
+            "enum": ["native", "custom-series", "geo-extension"]
+          },
+          "summary": { "type": "string" },
+          "whenToUse": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "pros": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "cons": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "dos": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "donts": { "type": "array", "minItems": 2, "items": { "type": "string" } },
+          "commonMistakes": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+          "dataRequirements": {
+            "type": "object",
+            "required": [
+              "requiredColumnRoles",
+              "minDimensions",
+              "minMetrics",
+              "maxMetrics",
+              "requiresTimeAxis",
+              "supportsNegativeValues",
+              "supportsHierarchy",
+              "supportsMultipleSeries"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "requiredColumnRoles": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+              "minDimensions": { "type": "integer", "minimum": 0 },
+              "minMetrics": { "type": "integer", "minimum": 0 },
+              "maxMetrics": { "type": ["integer", "null"], "minimum": 1 },
+              "requiresTimeAxis": { "type": "string", "enum": ["required", "optional", "not-applicable"] },
+              "supportsNegativeValues": { "type": "string", "enum": ["yes", "limited", "no"] },
+              "supportsHierarchy": { "type": "boolean" },
+              "supportsMultipleSeries": { "type": "boolean" }
+            }
+          },
+          "decisionRules": {
+            "type": "object",
+            "required": [
+              "idealCategories",
+              "cautionCategoriesMax",
+              "notRecommendedCategoriesAbove",
+              "handlesOutliersWell",
+              "handlesLargeDatasets",
+              "warnings"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "idealCategories": {
+                "type": "object",
+                "required": ["min", "max"],
+                "additionalProperties": false,
+                "properties": {
+                  "min": { "type": ["integer", "null"] },
+                  "max": { "type": ["integer", "null"] }
+                }
+              },
+              "cautionCategoriesMax": { "type": ["integer", "null"] },
+              "notRecommendedCategoriesAbove": { "type": ["integer", "null"] },
+              "handlesOutliersWell": { "type": "string", "enum": ["yes", "caution", "no"] },
+              "handlesLargeDatasets": { "type": "string", "enum": ["yes", "caution", "no"] },
+              "warnings": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "object",
+                  "required": ["trigger", "severity", "message"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "trigger": { "type": "string" },
+                    "severity": { "type": "string", "enum": ["conditional", "not-recommended"] },
+                    "message": { "type": "string" },
+                    "suggestChartId": { "type": "string" }
+                  }
+                }
+              }
+            }
+          },
+          "relationships": {
+            "type": "object",
+            "required": ["variants", "betterAlternativeWhen", "oftenConfusedWith", "scalesBetterTo"],
+            "additionalProperties": false,
+            "properties": {
+              "variants": { "type": "array", "items": { "type": "string" } },
+              "betterAlternativeWhen": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["chartId", "condition"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "chartId": { "type": "string" },
+                    "condition": { "type": "string" }
+                  }
+                }
+              },
+              "oftenConfusedWith": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["chartId", "difference"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "chartId": { "type": "string" },
+                    "difference": { "type": "string" }
+                  }
+                }
+              },
+              "scalesBetterTo": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["chartId", "when"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "chartId": { "type": "string" },
+                    "when": { "type": "string" }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
