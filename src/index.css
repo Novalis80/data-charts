@@ -1,0 +1,149 @@
+@import "tailwindcss" source("../src");
+
+@theme {
+  --color-canvas: #0c111d;
+  --color-surface: #131b2e;
+  --color-surface-hover: #18233b;
+  --color-elevated: #1c2842;
+  --color-chart-well: #0f1626;
+  --color-border-subtle: #243047;
+  --color-border-strong: #364663;
+  --color-text-primary: #f8fafc;
+  --color-text-secondary: #9fb0c7;
+  --color-text-muted: #64748b;
+  --color-accent: #60a5fa;
+  --color-accent-text: #93c5fd;
+  --color-status-recommended: #34d399;
+  --color-status-conditional: #fbbf24;
+  --color-status-not-recommended: #fb7185;
+  --color-chart-series-1: #60a5fa;
+  --color-chart-series-2: #34d399;
+  --color-chart-series-3: #c084fc;
+  --color-chart-series-4: #fbbf24;
+  --color-chart-series-5: #fb7185;
+  --color-chart-series-6: #38bdf8;
+  --color-chart-grid: #1e293b;
+  --color-chart-axis: #3b4c6b;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+}
+
+:root {
+  color-scheme: dark;
+
+  --bg-canvas: #0c111d;
+  --bg-surface: #131b2e;
+  --bg-surface-hover: #18233b;
+  --bg-elevated: #1c2842;
+  --bg-chart-well: #0f1626;
+  --border-subtle: #243047;
+  --border-strong: #364663;
+
+  --text-primary: #f8fafc;
+  --text-secondary: #9fb0c7;
+  --text-muted: #64748b;
+
+  --accent: #60a5fa;
+  --accent-soft: rgba(96, 165, 250, 0.15);
+  --accent-border: rgba(96, 165, 250, 0.42);
+  --accent-text: #93c5fd;
+
+  --status-rec-bg: rgba(16, 185, 129, 0.13);
+  --status-rec-border: rgba(52, 211, 153, 0.32);
+  --status-rec-text: #34d399;
+
+  --status-cond-bg: rgba(245, 158, 11, 0.13);
+  --status-cond-border: rgba(251, 191, 36, 0.34);
+  --status-cond-text: #fbbf24;
+
+  --status-not-bg: rgba(244, 63, 94, 0.12);
+  --status-not-border: rgba(251, 113, 133, 0.32);
+  --status-not-text: #fb7185;
+
+  /* 6-color Tactile Cobalt chart palette (shared by inline SVGs and ECharts theme) */
+  --c1: #60a5fa;
+  --c2: #34d399;
+  --c3: #c084fc;
+  --c4: #fbbf24;
+  --c5: #fb7185;
+  --c6: #38bdf8;
+  --chart-grid: #1e293b;
+  --chart-axis: #3b4c6b;
+
+  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100vh;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Dense 4-column responsive gallery per DESIGN.md */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+
+@media (max-width: 1119px) {
+  .gallery-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 839px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 559px) {
+  .gallery-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.line-clamp-3 {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

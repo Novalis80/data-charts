@@ -1,0 +1,423 @@
+import { useId } from 'react';
+
+interface ChartMiniSvgProps {
+  chartId: string;
+  className?: string;
+}
+
+export function ChartMiniSvg({ chartId, className = '' }: ChartMiniSvgProps) {
+  const uid = useId();
+  const areaGradId = `area-grad-${uid}`;
+
+  switch (chartId) {
+    case 'bar-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line
+            x1="52"
+            y1="12"
+            x2="52"
+            y2="98"
+            stroke="var(--chart-axis)"
+            strokeWidth="1"
+          />
+          <line
+            x1="110"
+            y1="12"
+            x2="110"
+            y2="98"
+            stroke="var(--chart-grid)"
+            strokeDasharray="2 3"
+          />
+          <line
+            x1="168"
+            y1="12"
+            x2="168"
+            y2="98"
+            stroke="var(--chart-grid)"
+            strokeDasharray="2 3"
+          />
+          <line
+            x1="226"
+            y1="12"
+            x2="226"
+            y2="98"
+            stroke="var(--chart-grid)"
+            strokeDasharray="2 3"
+          />
+          <rect x="52" y="16" width="166" height="14" rx="4" fill="var(--c1)" />
+          <rect
+            x="52"
+            y="36"
+            width="128"
+            height="14"
+            rx="4"
+            fill="var(--c1)"
+            fillOpacity="0.72"
+          />
+          <rect
+            x="52"
+            y="56"
+            width="96"
+            height="14"
+            rx="4"
+            fill="var(--c1)"
+            fillOpacity="0.52"
+          />
+          <rect
+            x="52"
+            y="76"
+            width="58"
+            height="14"
+            rx="4"
+            fill="var(--c1)"
+            fillOpacity="0.34"
+          />
+          <rect
+            x="14"
+            y="20"
+            width="30"
+            height="5"
+            rx="2.5"
+            fill="var(--text-muted)"
+            fillOpacity="0.55"
+          />
+          <rect
+            x="20"
+            y="40"
+            width="24"
+            height="5"
+            rx="2.5"
+            fill="var(--text-muted)"
+            fillOpacity="0.45"
+          />
+          <rect
+            x="10"
+            y="60"
+            width="34"
+            height="5"
+            rx="2.5"
+            fill="var(--text-muted)"
+            fillOpacity="0.45"
+          />
+          <rect
+            x="24"
+            y="80"
+            width="20"
+            height="5"
+            rx="2.5"
+            fill="var(--text-muted)"
+            fillOpacity="0.35"
+          />
+        </svg>
+      );
+
+    case 'line-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="18" y1="24" x2="226" y2="24" stroke="var(--chart-grid)" />
+          <line x1="18" y1="54" x2="226" y2="54" stroke="var(--chart-grid)" />
+          <line x1="18" y1="84" x2="226" y2="84" stroke="var(--chart-axis)" />
+          <path
+            d="M22 76 L62 62 L102 68 L142 40 L182 46 L222 20"
+            stroke="var(--c1)"
+            strokeWidth="2.6"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M22 80 L62 74 L102 58 L142 62 L182 54 L222 44"
+            stroke="var(--c2)"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeOpacity="0.82"
+          />
+          <circle cx="222" cy="20" r="3.5" fill="var(--c1)" />
+          <circle cx="222" cy="44" r="3" fill="var(--c2)" />
+        </svg>
+      );
+
+    case 'donut-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <g transform="translate(120,55)">
+            <circle
+              r="36"
+              stroke="var(--c1)"
+              strokeWidth="14"
+              strokeDasharray="105 226"
+              transform="rotate(-90)"
+            />
+            <circle
+              r="36"
+              stroke="var(--c2)"
+              strokeWidth="14"
+              strokeDasharray="62 226"
+              strokeDashoffset="-108"
+              transform="rotate(-90)"
+            />
+            <circle
+              r="36"
+              stroke="var(--c3)"
+              strokeWidth="14"
+              strokeDasharray="38 226"
+              strokeDashoffset="-173"
+              transform="rotate(-90)"
+            />
+            <circle
+              r="36"
+              stroke="var(--c4)"
+              strokeWidth="14"
+              strokeDasharray="14 226"
+              strokeDashoffset="-214"
+              transform="rotate(-90)"
+            />
+            <text
+              x="0"
+              y="4"
+              textAnchor="middle"
+              fill="var(--text-primary)"
+              fontSize="13"
+              fontWeight="600"
+              fontFamily="var(--font-mono)"
+            >
+              100%
+            </text>
+          </g>
+        </svg>
+      );
+
+    case 'area-chart':
+    case 'stacked-area-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <defs>
+            <linearGradient id={areaGradId} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="var(--c1)" stopOpacity="0.38" />
+              <stop offset="100%" stopColor="var(--c1)" stopOpacity="0.02" />
+            </linearGradient>
+          </defs>
+          <line x1="18" y1="88" x2="226" y2="88" stroke="var(--chart-axis)" />
+          <path
+            d="M22 88 L22 72 L62 56 L102 62 L142 36 L182 42 L222 22 L222 88 Z"
+            fill={`url(#${areaGradId})`}
+          />
+          <path
+            d="M22 72 L62 56 L102 62 L142 36 L182 42 L222 22"
+            stroke="var(--c1)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+
+    case 'treemap':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <rect
+            x="18"
+            y="12"
+            width="104"
+            height="54"
+            rx="5"
+            fill="var(--c1)"
+            fillOpacity="0.88"
+          />
+          <rect
+            x="18"
+            y="70"
+            width="66"
+            height="28"
+            rx="5"
+            fill="var(--c1)"
+            fillOpacity="0.48"
+          />
+          <rect
+            x="88"
+            y="70"
+            width="34"
+            height="28"
+            rx="5"
+            fill="var(--c1)"
+            fillOpacity="0.28"
+          />
+          <rect
+            x="126"
+            y="12"
+            width="56"
+            height="48"
+            rx="5"
+            fill="var(--c2)"
+            fillOpacity="0.85"
+          />
+          <rect
+            x="186"
+            y="12"
+            width="36"
+            height="48"
+            rx="5"
+            fill="var(--c2)"
+            fillOpacity="0.48"
+          />
+          <rect
+            x="126"
+            y="64"
+            width="60"
+            height="34"
+            rx="5"
+            fill="var(--c3)"
+            fillOpacity="0.78"
+          />
+          <rect
+            x="190"
+            y="64"
+            width="32"
+            height="16"
+            rx="4"
+            fill="var(--c4)"
+            fillOpacity="0.78"
+          />
+          <rect
+            x="190"
+            y="83"
+            width="32"
+            height="15"
+            rx="4"
+            fill="var(--c4)"
+            fillOpacity="0.42"
+          />
+        </svg>
+      );
+
+    case 'stacked-bar-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="28" y1="90" x2="220" y2="90" stroke="var(--chart-axis)" />
+          <rect x="40" y="54" width="24" height="36" rx="2" fill="var(--c1)" />
+          <rect x="40" y="34" width="24" height="19" rx="2" fill="var(--c2)" />
+          <rect x="40" y="20" width="24" height="13" rx="2" fill="var(--c3)" />
+          <rect x="82" y="48" width="24" height="42" rx="2" fill="var(--c1)" />
+          <rect x="82" y="24" width="24" height="23" rx="2" fill="var(--c2)" />
+          <rect x="82" y="14" width="24" height="9" rx="2" fill="var(--c3)" />
+          <rect x="124" y="60" width="24" height="30" rx="2" fill="var(--c1)" />
+          <rect x="124" y="38" width="24" height="21" rx="2" fill="var(--c2)" />
+          <rect x="124" y="26" width="24" height="11" rx="2" fill="var(--c3)" />
+          <rect x="166" y="44" width="24" height="46" rx="2" fill="var(--c1)" />
+          <rect x="166" y="26" width="24" height="17" rx="2" fill="var(--c2)" />
+          <rect x="166" y="16" width="24" height="9" rx="2" fill="var(--c3)" />
+        </svg>
+      );
+
+    case 'histogram':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="20" y1="92" x2="222" y2="92" stroke="var(--chart-axis)" />
+          <rect x="28" y="78" width="22" height="14" rx="1.5" fill="var(--c1)" fillOpacity="0.45" />
+          <rect x="51" y="60" width="22" height="32" rx="1.5" fill="var(--c1)" fillOpacity="0.65" />
+          <rect x="74" y="34" width="22" height="58" rx="1.5" fill="var(--c1)" fillOpacity="0.85" />
+          <rect x="97" y="18" width="22" height="74" rx="1.5" fill="var(--c1)" />
+          <rect x="120" y="28" width="22" height="64" rx="1.5" fill="var(--c1)" fillOpacity="0.88" />
+          <rect x="143" y="52" width="22" height="40" rx="1.5" fill="var(--c1)" fillOpacity="0.68" />
+          <rect x="166" y="72" width="22" height="20" rx="1.5" fill="var(--c1)" fillOpacity="0.48" />
+          <rect x="189" y="82" width="22" height="10" rx="1.5" fill="var(--c1)" fillOpacity="0.32" />
+        </svg>
+      );
+
+    case 'column-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="24" y1="90" x2="216" y2="90" stroke="var(--chart-axis)" />
+          <rect x="38" y="42" width="24" height="48" rx="3" fill="var(--c1)" fillOpacity="0.65" />
+          <rect x="78" y="22" width="24" height="68" rx="3" fill="var(--c1)" />
+          <rect x="118" y="34" width="24" height="56" rx="3" fill="var(--c1)" fillOpacity="0.8" />
+          <rect x="158" y="54" width="24" height="36" rx="3" fill="var(--c1)" fillOpacity="0.5" />
+        </svg>
+      );
+
+    case 'dot-plot':
+    case 'lollipop-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="40" y1="16" x2="40" y2="94" stroke="var(--chart-axis)" />
+          <line x1="40" y1="26" x2="196" y2="26" stroke="var(--c1)" strokeWidth="2" strokeOpacity="0.65" />
+          <circle cx="196" cy="26" r="5" fill="var(--c1)" />
+          <line x1="40" y1="48" x2="162" y2="48" stroke="var(--c1)" strokeWidth="2" strokeOpacity="0.65" />
+          <circle cx="162" cy="48" r="5" fill="var(--c1)" />
+          <line x1="40" y1="70" x2="128" y2="70" stroke="var(--c1)" strokeWidth="2" strokeOpacity="0.65" />
+          <circle cx="128" cy="70" r="5" fill="var(--c1)" />
+          <line x1="40" y1="90" x2="94" y2="90" stroke="var(--c1)" strokeWidth="2" strokeOpacity="0.65" />
+          <circle cx="94" cy="90" r="5" fill="var(--c1)" />
+        </svg>
+      );
+
+    default:
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="28" y1="88" x2="212" y2="88" stroke="var(--chart-axis)" />
+          <line x1="28" y1="22" x2="28" y2="88" stroke="var(--chart-axis)" />
+          <rect x="46" y="54" width="22" height="34" rx="3" fill="var(--c1)" fillOpacity="0.45" />
+          <rect x="82" y="38" width="22" height="50" rx="3" fill="var(--c1)" fillOpacity="0.68" />
+          <path
+            d="M124 72 L152 46 L180 56 L204 30"
+            stroke="var(--c2)"
+            strokeWidth="2.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+          <circle cx="204" cy="30" r="4" fill="var(--c2)" />
+        </svg>
+      );
+  }
+}

@@ -1,0 +1,423 @@
+import { useEffect, useMemo, useRef } from 'react';
+import { EChartCanvas } from '../charts/EChartCanvas';
+import { buildChartOption } from '../charts/optionBuilders';
+import { getSampleDatasetForChart } from '../data/sampleDatasets';
+import { getChartById, getIntentLabel } from '../domain/knowledgeBase';
+import type {
+  ChartDefinition,
+  ChartEvaluation,
+  RecommendationStatus,
+} from '../domain/types';
+import { ChartMiniSvg } from './ChartMiniSvg';
+
+const PILL_STYLES: Record<RecommendationStatus, string> = {
+  recommended:
+    'bg-[var(--status-rec-bg)] border-[var(--status-rec-border)] text-[var(--status-rec-text)]',
+  conditional:
+    'bg-[var(--status-cond-bg)] border-[var(--status-cond-border)] text-[var(--status-cond-text)]',
+  'not-recommended':
+    'bg-[var(--status-not-bg)] border-[var(--status-not-border)] text-[var(--status-not-text)]',
+};
+
+const CALLOUT_STYLES: Record<RecommendationStatus, string> = {
+  recommended:
+    'bg-[var(--status-rec-bg)] border-[var(--status-rec-border)] text-[var(--status-rec-text)]',
+  conditional:
+    'bg-[var(--status-cond-bg)] border-[var(--status-cond-border)] text-[var(--status-cond-text)]',
+  'not-recommended':
+    'bg-[var(--status-not-bg)] border-[var(--status-not-border)] text-[var(--status-not-text)]',
+};
+
+interface ResolvedSemanticLink {
+  key: string;
+  relationLabel: string;
+  target: ChartDefinition;
+  note: string;
+}
+
+interface InspectorDrawerProps {
+  evaluation: ChartEvaluation | null;
+  onClose: () => void;
+  onNavigateChart: (chartId: string) => void;
+}
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+export function InspectorDrawer({
+  evaluation,
+  onClose,
+  onNavigateChart,
+}: InspectorDrawerProps) {
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const previouslyFocusedRef = useRef<HTMLElement | null>(null);
+  const isOpen = evaluation !== null;
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    previouslyFocusedRef.current =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    closeBtnRef.current?.focus();
+
+    return () => {
+      previouslyFocusedRef.current?.focus();
+      previouslyFocusedRef.current = null;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onClose();
+        return;
+      }
+
+      if (event.key === 'Tab' && drawerRef.current) {
+        const focusable = Array.from(
+          drawerRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
+        );
+        if (focusable.length === 0) {
+          event.preventDefault();
+          return;
+        }
+
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        const active = document.activeElement;
+
+        if (event.shiftKey) {
+          if (active === first || !drawerRef.current.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !drawerRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen, onClose]);
+
+  const chart = evaluation?.chart ?? null;
+
+  const sampleDataset = useMemo(
+    () => (chart ? getSampleDatasetForChart(chart.id) : undefined),
+    [chart],
+  );
+
+  const chartOption = useMemo(() => {
+    if (!chart || !sampleDataset) return null;
+    return buildChartOption(chart.id, sampleDataset);
+  }, [chart, sampleDataset]);
+
+  const semanticLinks = useMemo<ResolvedSemanticLink[]>(() => {
+    if (!chart) return [];
+    const links: ResolvedSemanticLink[] = [];
+
+    for (const item of chart.relationships.betterAlternativeWhen) {
+      const target = getChartById(item.chartId);
+      if (!target) continue;
+      links.push({
+        key: `better-${item.chartId}`,
+        relationLabel: 'Better alternative when',
+        target,
+        note: item.condition,
+      });
+    }
+
+    for (const item of chart.relationships.oftenConfusedWith) {
+      const target = getChartById(item.chartId);
+      if (!target) continue;
+      links.push({
+        key: `confused-${item.chartId}`,
+        relationLabel: 'Often confused with',
+        target,
+        note: item.difference,
+      });
+    }
+
+    for (const item of chart.relationships.scalesBetterTo) {
+      const target = getChartById(item.chartId);
+      if (!target) continue;
+      links.push({
+        key: `scales-${item.chartId}`,
+        relationLabel: 'Scales better to',
+        target,
+        note: item.when,
+      });
+    }
+
+    for (const variantId of chart.relationships.variants) {
+      const target = getChartById(variantId);
+      if (!target) continue;
+      links.push({
+        key: `variant-${variantId}`,
+        relationLabel: 'Variant',
+        target,
+        note: target.summary,
+      });
+    }
+
+    return links;
+  }, [chart]);
+
+  if (!evaluation || !chart) {
+    return null;
+  }
+
+  const intentLabel = getIntentLabel(chart.primaryIntent);
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 z-40 bg-[#020617]/65 backdrop-blur-[4px]"
+      />
+      <aside
+        ref={drawerRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="inspector-chart-title"
+        className="fixed top-0 right-0 z-50 h-screen w-full max-w-[560px] bg-[var(--bg-surface)] border-l border-[var(--border-strong)] flex flex-col overflow-hidden"
+      >
+        <header className="px-[22px] py-[18px] border-b border-[var(--border-subtle)] flex items-start justify-between gap-3">
+          <div>
+            <div className="flex items-center gap-2 flex-wrap">
+              <h2
+                id="inspector-chart-title"
+                className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em] text-[var(--text-primary)]"
+              >
+                {chart.name}
+              </h2>
+              <span
+                className={`rounded-full border px-2 py-0.5 text-[11px] font-medium whitespace-nowrap ${PILL_STYLES[evaluation.status]}`}
+              >
+                {evaluation.statusLabel}
+              </span>
+            </div>
+            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
+              {intentLabel}
+            </p>
+          </div>
+          <button
+            ref={closeBtnRef}
+            type="button"
+            onClick={onClose}
+            aria-label="Close inspector"
+            className="w-8 h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] grid place-items-center text-[15px] cursor-pointer shrink-0 transition-colors"
+          >
+            ✕
+          </button>
+        </header>
+
+        <div className="px-[22px] pt-5 pb-10 overflow-y-auto flex flex-col gap-[18px]">
+          {/* Interactive ECharts Preview */}
+          {chartOption && sampleDataset && (
+            <div className="flex flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <span className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
+                  Interactive preview
+                </span>
+                <span className="text-[11.5px] text-[var(--text-muted)] truncate">
+                  {sampleDataset.title}
+                </span>
+              </div>
+              <div className="h-[240px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
+                <EChartCanvas
+                  key={chart.id}
+                  option={chartOption}
+                  ariaLabel={`${chart.name} interactive preview: ${sampleDataset.title}`}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Honest Fit Callout */}
+          <div
+            className={`rounded-[10px] border px-3.5 py-3 text-[13px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
+          >
+            <p className="m-0">{evaluation.primaryReason}</p>
+            {evaluation.warnings.length > 1 && (
+              <ul className="m-0 pl-4 list-disc text-[12px] opacity-90 flex flex-col gap-1">
+                {evaluation.warnings.slice(1).map((warning) => (
+                  <li key={`${warning.trigger}-${warning.message}`}>
+                    {warning.message}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+
+          {/* Strengths / Watch out for */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
+              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Strengths
+              </h3>
+              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
+                {chart.pros.map((item) => (
+                  <li key={item} className="flex gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--accent-text)] font-bold"
+                    >
+                      •
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
+              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Watch out for
+              </h3>
+              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
+                {chart.cons.map((item) => (
+                  <li key={item} className="flex gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--accent-text)] font-bold"
+                    >
+                      •
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Do / Don't */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
+              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Do
+              </h3>
+              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
+                {chart.dos.map((item) => (
+                  <li key={item} className="flex gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--status-rec-text)] font-bold"
+                    >
+                      •
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
+              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Don&apos;t
+              </h3>
+              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
+                {chart.donts.map((item) => (
+                  <li key={item} className="flex gap-1.5">
+                    <span
+                      aria-hidden="true"
+                      className="text-[var(--status-not-text)] font-bold"
+                    >
+                      •
+                    </span>
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </div>
+
+          {/* Semantic Link Cards */}
+          {semanticLinks.length > 0 && (
+            <div>
+              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                Related charts &amp; alternatives
+              </h3>
+              <div className="flex flex-col gap-2">
+                {semanticLinks.map((link) => {
+                  const isPilot = link.target.isPilot;
+                  const content = (
+                    <>
+                      <div className="w-[68px] h-[40px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-[5px] py-1 flex items-center justify-center shrink-0">
+                        <ChartMiniSvg chartId={link.target.id} />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="text-[10.5px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                            {link.relationLabel}
+                          </span>
+                          {!isPilot && (
+                            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.2 text-[10px] font-mono text-[var(--text-muted)]">
+                              Planned
+                            </span>
+                          )}
+                        </div>
+                        <strong
+                          className={`block text-[13px] font-semibold mt-0.5 ${
+                            isPilot
+                              ? 'text-[var(--accent-text)]'
+                              : 'text-[var(--text-primary)]'
+                          }`}
+                        >
+                          {link.target.name}
+                        </strong>
+                        <span className="block text-[12px] text-[var(--text-secondary)] leading-[1.35]">
+                          {link.note}
+                        </span>
+                      </div>
+                      {isPilot ? (
+                        <span
+                          aria-hidden="true"
+                          className="text-[var(--accent-text)] text-[14px] shrink-0"
+                        >
+                          →
+                        </span>
+                      ) : (
+                        <span className="w-3 shrink-0" aria-hidden="true" />
+                      )}
+                    </>
+                  );
+
+                  if (isPilot) {
+                    return (
+                      <button
+                        key={link.key}
+                        type="button"
+                        onClick={() => onNavigateChart(link.target.id)}
+                        className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left cursor-pointer transition-[border-color,background-color,transform] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--bg-elevated)] hover:translate-x-0.5"
+                      >
+                        {content}
+                      </button>
+                    );
+                  }
+
+                  return (
+                    <div
+                      key={link.key}
+                      className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)]/70 px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left opacity-80"
+                    >
+                      {content}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
+      </aside>
+    </>
+  );
+}
