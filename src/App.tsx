@@ -53,39 +53,11 @@ export function App() {
       <main className="app-shell">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-2.5 text-[24px] font-bold leading-[1.25] tracking-[-0.03em] text-[var(--text-primary)]">
-              <span
-                aria-hidden="true"
-                className="w-7 h-7 rounded-[8px] bg-[var(--accent-soft)] border border-[var(--accent-border)] grid place-items-center"
-              >
-                <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
-                  <rect x="2" y="8" width="3" height="6" rx="1" fill="var(--c1)" />
-                  <rect
-                    x="6.5"
-                    y="4"
-                    width="3"
-                    height="10"
-                    rx="1"
-                    fill="var(--c2)"
-                  />
-                  <rect
-                    x="11"
-                    y="2"
-                    width="3"
-                    height="12"
-                    rx="1"
-                    fill="var(--c3)"
-                  />
-                </svg>
-              </span>
-              <span>
-                Chart
-                <span className="font-medium text-[var(--accent-text)]">
-                  Craft
-                </span>
-              </span>
+            <h1 className="brand-header-wordmark m-0">
+              <span className="rail-wordmark-chart">CHART</span>
+              <span className="brand-header-craft">CRAFT</span>
             </h1>
-            <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
+            <p className="mt-1.5 text-[13.5px] text-[var(--text-secondary)]">
               Pick a goal and your data constraints to see which charts fit—and
               which ones break.
             </p>
