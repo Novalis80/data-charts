@@ -74,6 +74,10 @@ export function InspectorDrawer({
   const [sortOrder, setSortOrder] = useState<SortOrder>('none');
   const [topN, setTopN] = useState<number | null>(null);
   const [logScale, setLogScale] = useState(false);
+  const [isExpanded, setIsExpanded] = useState(false);
+  const [briefTab, setBriefTab] = useState<'rules' | 'tradeoffs' | 'mistakes'>(
+    'rules',
+  );
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -90,6 +94,10 @@ export function InspectorDrawer({
     setSortOrder('none');
     setTopN(null);
     setLogScale(false);
+    setBriefTab('rules');
+    if (chartId === null) {
+      setIsExpanded(false);
+    }
   }
 
   useEffect(() => {
@@ -282,27 +290,41 @@ export function InspectorDrawer({
   }
 
   const intentLabel = getIntentLabel(chart.primaryIntent);
+  const fitEyebrow =
+    evaluation.status === 'recommended'
+      ? 'Why it fits your current filters'
+      : evaluation.status === 'conditional'
+        ? 'Why it needs caution under your current filters'
+        : 'Why it dropped under your current filters';
 
   return (
-    <>
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className="fixed inset-0 z-40 bg-[#020617]/65 backdrop-blur-[4px]"
-      />
-      <aside
+    <div
+      onClick={(event) => {
+        if (event.target === event.currentTarget) {
+          onClose();
+        }
+      }}
+      className={`fixed inset-0 z-50 bg-[#050912]/72 backdrop-blur-[6px] flex items-center justify-center ${
+        isExpanded ? 'p-0' : 'p-0 min-[901px]:p-6'
+      }`}
+    >
+      <section
         ref={drawerRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby="inspector-chart-title"
-        className="fixed top-0 right-0 z-50 h-screen w-full max-w-[560px] bg-[var(--bg-surface)] border-l border-[var(--border-strong)] flex flex-col overflow-hidden"
+        className={`bg-[var(--bg-surface)] flex flex-col overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.55)] transition-[width,height,border-radius] duration-200 ease-out ${
+          isExpanded
+            ? 'w-screen h-screen rounded-none border-0'
+            : 'w-screen h-screen rounded-none border-0 min-[901px]:w-full min-[901px]:max-w-[1120px] min-[901px]:h-[min(86vh,780px)] min-[901px]:rounded-[18px] min-[901px]:border min-[901px]:border-[var(--border-strong)]'
+        }`}
       >
-        <header className="px-[22px] py-[18px] border-b border-[var(--border-subtle)] flex items-start justify-between gap-3">
-          <div>
-            <div className="flex items-center gap-2 flex-wrap">
+        <header className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[#0F1626]/45 flex items-start justify-between gap-4 shrink-0">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2.5 flex-wrap">
               <h2
                 id="inspector-chart-title"
-                className="text-[19px] font-semibold leading-[1.3] tracking-[-0.02em] text-[var(--text-primary)]"
+                className="text-[20px] font-semibold leading-[1.25] tracking-[-0.02em] text-[var(--text-primary)]"
               >
                 {chart.name}
               </h2>
@@ -311,437 +333,508 @@ export function InspectorDrawer({
               >
                 {evaluation.statusLabel}
               </span>
+              <span className="text-[11.5px] font-mono text-[var(--text-muted)]">
+                {intentLabel}
+              </span>
             </div>
-            <p className="text-[12.5px] text-[var(--text-muted)] mt-0.5">
-              {intentLabel}
+            {/* Evergreen general description — always visible even when chart drops */}
+            <p className="mt-1.5 text-[13px] leading-[1.45] text-[var(--text-secondary)] max-w-[74ch]">
+              {chart.summary}
             </p>
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={onClose}
-            aria-label="Close inspector"
-            className="w-8 h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] grid place-items-center text-[15px] cursor-pointer shrink-0 transition-colors"
-          >
-            ✕
-          </button>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setIsExpanded((prev) => !prev)}
+              aria-pressed={isExpanded}
+              title={
+                isExpanded
+                  ? 'Restore centered workspace'
+                  : 'Expand to full-screen workspace'
+              }
+              className="hidden min-[901px]:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] cursor-pointer transition-colors"
+            >
+              <span aria-hidden="true">{isExpanded ? '⤡' : '⤢'}</span>
+              <span>{isExpanded ? 'Restore' : 'Expand'}</span>
+            </button>
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={onClose}
+              aria-label="Close inspector"
+              className="w-8 h-8 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)] grid place-items-center text-[15px] cursor-pointer shrink-0 transition-colors"
+            >
+              ✕
+            </button>
+          </div>
         </header>
 
-        <div className="px-[22px] pt-5 pb-10 overflow-y-auto flex flex-col gap-[18px]">
-          {/* Interactive ECharts Preview */}
-          {chartOption && sampleDataset && (
-            <div className="flex flex-col gap-2.5">
-              {/* Mode header: Explore vs. Bad vs. Good */}
-              <div className="flex items-center justify-between gap-2 flex-wrap">
-                <div
-                  role="tablist"
-                  aria-label="Preview mode"
-                  className="inline-flex items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-0.5"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={activePreviewMode === 'explore'}
-                    onClick={() => setPreviewMode('explore')}
-                    className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
-                      activePreviewMode === 'explore'
-                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
-                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-                    }`}
+        <div className="flex-1 min-h-0 grid grid-cols-1 min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
+          {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
+          <div className="px-5 py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
+            {chartOption && sampleDataset && (
+              <>
+                {/* Mode header: Explore vs. Bad vs. Good */}
+                <div className="flex items-center justify-between gap-2 flex-wrap">
+                  <div
+                    role="tablist"
+                    aria-label="Preview mode"
+                    className="inline-flex items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-0.5"
                   >
-                    Explore
-                  </button>
-                  {comparisonScenario && (
                     <button
                       type="button"
                       role="tab"
-                      aria-selected={activePreviewMode === 'compare'}
-                      onClick={() => setPreviewMode('compare')}
+                      aria-selected={activePreviewMode === 'explore'}
+                      onClick={() => setPreviewMode('explore')}
                       className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
-                        activePreviewMode === 'compare'
+                        activePreviewMode === 'explore'
                           ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
                           : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                       }`}
                     >
-                      Bad vs. Good
+                      Explore
                     </button>
-                  )}
+                    {comparisonScenario && (
+                      <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activePreviewMode === 'compare'}
+                        onClick={() => setPreviewMode('compare')}
+                        className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
+                          activePreviewMode === 'compare'
+                            ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                            : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                        }`}
+                      >
+                        Bad vs. Good
+                      </button>
+                    )}
+                  </div>
+
+                  <span className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[300px]">
+                    {activePreviewMode === 'compare' && comparisonScenario
+                      ? comparisonScenario.dataset.title
+                      : sampleDataset.title}
+                  </span>
                 </div>
 
-                <span className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[260px]">
-                  {activePreviewMode === 'compare' && comparisonScenario
-                    ? comparisonScenario.dataset.title
-                    : sampleDataset.title}
-                </span>
-              </div>
+                {/* Bad vs. Good toggle strip */}
+                {activePreviewMode === 'compare' && comparisonScenario && (
+                  <div className="grid grid-cols-2 gap-2">
+                    <button
+                      type="button"
+                      aria-pressed={comparisonSide === 'bad'}
+                      onClick={() => setComparisonSide('bad')}
+                      className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
+                        comparisonSide === 'bad'
+                          ? 'bg-[var(--status-not-bg)] border-[var(--status-not-border)] text-[var(--status-not-text)]'
+                          : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                        Bad
+                      </span>
+                      <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
+                        {comparisonScenario.bad.label}
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={comparisonSide === 'good'}
+                      onClick={() => setComparisonSide('good')}
+                      className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
+                        comparisonSide === 'good'
+                          ? 'bg-[var(--status-rec-bg)] border-[var(--status-rec-border)] text-[var(--status-rec-text)]'
+                          : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                        Good
+                      </span>
+                      <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
+                        {comparisonScenario.good.label}
+                      </span>
+                    </button>
+                  </div>
+                )}
 
-              {/* Bad vs. Good toggle strip */}
-              {activePreviewMode === 'compare' && comparisonScenario && (
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    aria-pressed={comparisonSide === 'bad'}
-                    onClick={() => setComparisonSide('bad')}
-                    className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
-                      comparisonSide === 'bad'
-                        ? 'bg-[var(--status-not-bg)] border-[var(--status-not-border)] text-[var(--status-not-text)]'
-                        : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
-                      Bad
-                    </span>
-                    <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
-                      {comparisonScenario.bad.label}
-                    </span>
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={comparisonSide === 'good'}
-                    onClick={() => setComparisonSide('good')}
-                    className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
-                      comparisonSide === 'good'
-                        ? 'bg-[var(--status-rec-bg)] border-[var(--status-rec-border)] text-[var(--status-rec-text)]'
-                        : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
-                    }`}
-                  >
-                    <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
-                      Good
-                    </span>
-                    <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
-                      {comparisonScenario.good.label}
-                    </span>
-                  </button>
+                {/* Live ECharts Canvas (kept mounted per chart.id for universalTransition) */}
+                <div className="flex-1 min-h-[280px] min-[901px]:min-h-[320px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3.5">
+                  <EChartCanvas
+                    key={chart.id}
+                    option={chartOption}
+                    ariaLabel={
+                      activePreviewMode === 'compare' && comparisonScenario
+                        ? `${chart.name} ${comparisonSide === 'bad' ? 'bad' : 'good'} example: ${comparisonScenario[comparisonSide].label}`
+                        : `${chart.name} interactive preview: ${sampleDataset.title}`
+                    }
+                  />
                 </div>
-              )}
 
-              {/* Live ECharts Canvas (kept mounted per chart.id for universalTransition) */}
-              <div className="h-[240px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
-                <EChartCanvas
-                  key={chart.id}
-                  option={chartOption}
-                  ariaLabel={
-                    activePreviewMode === 'compare' && comparisonScenario
-                      ? `${chart.name} ${comparisonSide === 'bad' ? 'bad' : 'good'} example: ${comparisonScenario[comparisonSide].label}`
-                      : `${chart.name} interactive preview: ${sampleDataset.title}`
-                  }
-                />
-              </div>
+                {/* Explore mode interactive data controls */}
+                {activePreviewMode === 'explore' &&
+                  (supportedControls.sort ||
+                    supportedControls.topN ||
+                    supportedControls.logScale) && (
+                    <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                      {supportedControls.sort && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                            Sort
+                          </span>
+                          <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                            {(
+                              [
+                                { value: 'none', label: 'Default' },
+                                { value: 'desc', label: 'High → Low' },
+                                { value: 'asc', label: 'Low → High' },
+                              ] as const
+                            ).map((item) => (
+                              <button
+                                key={item.value}
+                                type="button"
+                                aria-pressed={sortOrder === item.value}
+                                onClick={() => setSortOrder(item.value)}
+                                className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
+                                  sortOrder === item.value
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
+                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                                }`}
+                              >
+                                {item.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
 
-              {/* Explore mode interactive data controls */}
-              {activePreviewMode === 'explore' &&
-                (supportedControls.sort ||
-                  supportedControls.topN ||
-                  supportedControls.logScale) && (
-                  <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
-                    {supportedControls.sort && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                          Sort
-                        </span>
-                        <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
-                          {(
-                            [
-                              { value: 'none', label: 'Default' },
-                              { value: 'desc', label: 'High → Low' },
-                              { value: 'asc', label: 'Low → High' },
-                            ] as const
-                          ).map((item) => (
+                      {supportedControls.topN && (
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                            Show
+                          </span>
+                          <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
                             <button
-                              key={item.value}
                               type="button"
-                              aria-pressed={sortOrder === item.value}
-                              onClick={() => setSortOrder(item.value)}
+                              aria-pressed={topN === null}
+                              onClick={() => setTopN(null)}
                               className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
-                                sortOrder === item.value
+                                topN === null
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
                                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
                             >
-                              {item.label}
+                              All
                             </button>
-                          ))}
+                            <button
+                              type="button"
+                              disabled={sampleDataset.rows.length <= 4}
+                              title={
+                                sampleDataset.rows.length <= 4
+                                  ? 'Already 4 or fewer categories'
+                                  : 'Keep top 4 categories and group the rest into Other'
+                              }
+                              aria-pressed={topN === 4}
+                              onClick={() => setTopN(4)}
+                              className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors ${
+                                sampleDataset.rows.length <= 4
+                                  ? 'text-[var(--text-muted)] opacity-50 cursor-not-allowed'
+                                  : topN === 4
+                                    ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
+                                    : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
+                              }`}
+                            >
+                              Top 4
+                            </button>
+                          </div>
                         </div>
-                      </div>
-                    )}
+                      )}
 
-                    {supportedControls.topN && (
-                      <div className="flex items-center gap-1.5">
-                        <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                          Show
-                        </span>
-                        <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                      {supportedControls.logScale && (
+                        <div className="flex items-center gap-1.5">
                           <button
                             type="button"
-                            aria-pressed={topN === null}
-                            onClick={() => setTopN(null)}
-                            className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
-                              topN === null
-                                ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
-                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-                            }`}
-                          >
-                            All
-                          </button>
-                          <button
-                            type="button"
-                            disabled={sampleDataset.rows.length <= 4}
+                            disabled={!logScaleAllowed}
+                            aria-pressed={logScale && logScaleAllowed}
                             title={
-                              sampleDataset.rows.length <= 4
-                                ? 'Already 4 or fewer categories'
-                                : 'Keep top 4 categories and group the rest into Other'
+                              logScaleAllowed
+                                ? 'Toggle logarithmic value axis'
+                                : 'Log scale requires all values to be greater than zero'
                             }
-                            aria-pressed={topN === 4}
-                            onClick={() => setTopN(4)}
-                            className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors ${
-                              sampleDataset.rows.length <= 4
-                                ? 'text-[var(--text-muted)] opacity-50 cursor-not-allowed'
-                                : topN === 4
-                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
-                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
+                            onClick={() => setLogScale((prev) => !prev)}
+                            className={`px-2.5 py-1 rounded-[7px] border text-[11.5px] transition-colors ${
+                              !logScaleAllowed
+                                ? 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-55 cursor-not-allowed'
+                                : logScale
+                                  ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
+                                  : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
                             }`}
                           >
-                            Top 4
+                            Log scale
                           </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {supportedControls.logScale && (
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          disabled={!logScaleAllowed}
-                          aria-pressed={logScale && logScaleAllowed}
-                          title={
-                            logScaleAllowed
-                              ? 'Toggle logarithmic value axis'
-                              : 'Log scale requires all values to be greater than zero'
-                          }
-                          onClick={() => setLogScale((prev) => !prev)}
-                          className={`px-2.5 py-1 rounded-[7px] border text-[11.5px] transition-colors ${
-                            !logScaleAllowed
-                              ? 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-55 cursor-not-allowed'
-                              : logScale
-                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
-                                : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
-                          }`}
-                        >
-                          Log scale
-                        </button>
-                        {!logScaleAllowed && (
-                          <span className="text-[11px] text-[var(--text-muted)]">
-                            Needs all values &gt; 0
-                          </span>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                )}
-
-              {/* Bad vs. Good plain-English explanation callout */}
-              {activePreviewMode === 'compare' && comparisonScenario && (
-                <div
-                  className={`rounded-[10px] border px-3.5 py-2.5 text-[12.5px] leading-[1.45] flex flex-col gap-1 ${
-                    comparisonSide === 'bad'
-                      ? CALLOUT_STYLES['not-recommended']
-                      : CALLOUT_STYLES.recommended
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <strong className="font-semibold text-[12.5px]">
-                      {comparisonSide === 'bad'
-                        ? `Why this breaks: ${comparisonScenario.bad.label}`
-                        : `Why this works: ${comparisonScenario.good.label}`}
-                    </strong>
-                    <span className="text-[10.5px] font-mono opacity-80 whitespace-nowrap">
-                      Same dataset
-                    </span>
-                  </div>
-                  <p className="m-0 opacity-95">
-                    {comparisonScenario[comparisonSide].explanation}
-                  </p>
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* Honest Fit Callout */}
-          <div
-            className={`rounded-[10px] border px-3.5 py-3 text-[13px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
-          >
-            <p className="m-0">{evaluation.primaryReason}</p>
-            {evaluation.warnings.length > 1 && (
-              <ul className="m-0 pl-4 list-disc text-[12px] opacity-90 flex flex-col gap-1">
-                {evaluation.warnings.slice(1).map((warning) => (
-                  <li key={`${warning.trigger}-${warning.message}`}>
-                    {warning.message}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </div>
-
-          {/* Strengths / Watch out for */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
-              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
-                Strengths
-              </h3>
-              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
-                {chart.pros.map((item) => (
-                  <li key={item} className="flex gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--accent-text)] font-bold"
-                    >
-                      •
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
-              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
-                Watch out for
-              </h3>
-              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
-                {chart.cons.map((item) => (
-                  <li key={item} className="flex gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--accent-text)] font-bold"
-                    >
-                      •
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Do / Don't */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
-              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
-                Do
-              </h3>
-              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
-                {chart.dos.map((item) => (
-                  <li key={item} className="flex gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--status-rec-text)] font-bold"
-                    >
-                      •
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-
-            <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
-              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
-                Don&apos;t
-              </h3>
-              <ul className="list-none m-0 p-0 flex flex-col gap-1.5 text-[12.5px] text-[var(--text-secondary)]">
-                {chart.donts.map((item) => (
-                  <li key={item} className="flex gap-1.5">
-                    <span
-                      aria-hidden="true"
-                      className="text-[var(--status-not-text)] font-bold"
-                    >
-                      •
-                    </span>
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </div>
-
-          {/* Semantic Link Cards */}
-          {semanticLinks.length > 0 && (
-            <div>
-              <h3 className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
-                Related charts &amp; alternatives
-              </h3>
-              <div className="flex flex-col gap-2">
-                {semanticLinks.map((link) => {
-                  const isInteractive = hasInteractiveChart(link.target.id);
-                  const content = (
-                    <>
-                      <div className="w-[68px] h-[40px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-[5px] py-1 flex items-center justify-center shrink-0">
-                        <ChartMiniSvg chartId={link.target.id} />
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span className="text-[10.5px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
-                            {link.relationLabel}
-                          </span>
-                          {!isInteractive && (
-                            <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.2 text-[10px] font-mono text-[var(--text-muted)]">
-                              Planned
+                          {!logScaleAllowed && (
+                            <span className="text-[11px] text-[var(--text-muted)]">
+                              Needs all values &gt; 0
                             </span>
                           )}
                         </div>
-                        <strong
-                          className={`block text-[13px] font-semibold mt-0.5 ${
-                            isInteractive
-                              ? 'text-[var(--accent-text)]'
-                              : 'text-[var(--text-primary)]'
-                          }`}
-                        >
-                          {link.target.name}
-                        </strong>
-                        <span className="block text-[12px] text-[var(--text-secondary)] leading-[1.35]">
-                          {link.note}
-                        </span>
-                      </div>
-                      {isInteractive ? (
-                        <span
-                          aria-hidden="true"
-                          className="text-[var(--accent-text)] text-[14px] shrink-0"
-                        >
-                          →
-                        </span>
-                      ) : (
-                        <span className="w-3 shrink-0" aria-hidden="true" />
                       )}
-                    </>
-                  );
+                    </div>
+                  )}
 
-                  if (isInteractive) {
+                {/* Bad vs. Good plain-English explanation callout */}
+                {activePreviewMode === 'compare' && comparisonScenario && (
+                  <div
+                    className={`rounded-[10px] border px-3.5 py-2.5 text-[12.5px] leading-[1.45] flex flex-col gap-1 ${
+                      comparisonSide === 'bad'
+                        ? CALLOUT_STYLES['not-recommended']
+                        : CALLOUT_STYLES.recommended
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <strong className="font-semibold text-[12.5px]">
+                        {comparisonSide === 'bad'
+                          ? `Why this breaks: ${comparisonScenario.bad.label}`
+                          : `Why this works: ${comparisonScenario.good.label}`}
+                      </strong>
+                      <span className="text-[10.5px] font-mono opacity-80 whitespace-nowrap">
+                        Same dataset
+                      </span>
+                    </div>
+                    <p className="m-0 opacity-95">
+                      {comparisonScenario[comparisonSide].explanation}
+                    </p>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+
+          {/* RIGHT RAIL: Honest Fit/Drop Callout + Compact Tabbed Brief + Semantic Links */}
+          <div className="px-5 pt-[18px] pb-7 min-[901px]:overflow-y-auto flex flex-col gap-4">
+            {/* Honest Fit / Drop Reason Callout (separate from evergreen summary) */}
+            <div
+              className={`rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
+            >
+              <span className="text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                {fitEyebrow}
+              </span>
+              <p className="m-0">{evaluation.primaryReason}</p>
+              {evaluation.warnings.length > 1 && (
+                <ul className="m-0 pl-4 list-disc text-[12px] opacity-90 flex flex-col gap-1">
+                  {evaluation.warnings.slice(1).map((warning) => (
+                    <li key={`${warning.trigger}-${warning.message}`}>
+                      {warning.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            {/* Option B: Compact Tabbed Brief (Do & Don't | Strengths & Limits | Common Mistakes) */}
+            <div>
+              <div
+                role="tablist"
+                aria-label="Chart guidance sections"
+                className="flex items-center gap-1 border-b border-[var(--border-subtle)] mb-3"
+              >
+                {(
+                  [
+                    { id: 'rules', label: "Do & Don't" },
+                    { id: 'tradeoffs', label: 'Strengths & Limits' },
+                    { id: 'mistakes', label: 'Common Mistakes' },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={briefTab === tab.id}
+                    onClick={() => setBriefTab(tab.id)}
+                    className={`px-2.5 py-2 text-[12px] font-medium border-b-2 -mb-px transition-colors cursor-pointer ${
+                      briefTab === tab.id
+                        ? 'border-[var(--accent)] text-[var(--accent-text)]'
+                        : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+
+              {briefTab === 'rules' && (
+                <div className="flex flex-col gap-1.5">
+                  {chart.dos.map((item) => (
+                    <div
+                      key={item}
+                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-rec-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-primary)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-bold text-[var(--status-rec-text)] leading-[1.35]"
+                      >
+                        ✓
+                      </span>
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                  {chart.donts.map((item) => (
+                    <div
+                      key={item}
+                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-not-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-secondary)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-bold text-[var(--status-not-text)] leading-[1.35]"
+                      >
+                        ✕
+                      </span>
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {briefTab === 'tradeoffs' && (
+                <div className="flex flex-col gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 text-[12.5px] text-[var(--text-secondary)]">
+                  <div>
+                    <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--status-rec-text)] mb-1.5">
+                      Strengths
+                    </h3>
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+                      {chart.pros.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--status-rec-text)] font-bold"
+                          >
+                            •
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="border-t border-[var(--border-subtle)] pt-2.5">
+                    <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--status-cond-text)] mb-1.5">
+                      Watch out for
+                    </h3>
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+                      {chart.cons.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--status-cond-text)] font-bold"
+                          >
+                            •
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+              )}
+
+              {briefTab === 'mistakes' && (
+                <div className="flex flex-col gap-1.5">
+                  {chart.commonMistakes.map((item) => (
+                    <div
+                      key={item}
+                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-cond-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-secondary)]"
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="font-bold text-[var(--status-cond-text)] leading-[1.35]"
+                      >
+                        !
+                      </span>
+                      <span>{item}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {/* Semantic Link Cards */}
+            {semanticLinks.length > 0 && (
+              <div>
+                <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mb-2">
+                  Related charts &amp; alternatives
+                </h3>
+                <div className="flex flex-col gap-2">
+                  {semanticLinks.map((link) => {
+                    const isInteractive = hasInteractiveChart(link.target.id);
+                    const content = (
+                      <>
+                        <div className="w-[68px] h-[40px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-[5px] py-1 flex items-center justify-center shrink-0">
+                          <ChartMiniSvg chartId={link.target.id} />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-[10.5px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                              {link.relationLabel}
+                            </span>
+                            {!isInteractive && (
+                              <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.2 text-[10px] font-mono text-[var(--text-muted)]">
+                                Planned
+                              </span>
+                            )}
+                          </div>
+                          <strong
+                            className={`block text-[13px] font-semibold mt-0.5 ${
+                              isInteractive
+                                ? 'text-[var(--accent-text)]'
+                                : 'text-[var(--text-primary)]'
+                            }`}
+                          >
+                            {link.target.name}
+                          </strong>
+                          <span className="block text-[12px] text-[var(--text-secondary)] leading-[1.35]">
+                            {link.note}
+                          </span>
+                        </div>
+                        {isInteractive ? (
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--accent-text)] text-[14px] shrink-0"
+                          >
+                            →
+                          </span>
+                        ) : (
+                          <span className="w-3 shrink-0" aria-hidden="true" />
+                        )}
+                      </>
+                    );
+
+                    if (isInteractive) {
+                      return (
+                        <button
+                          key={link.key}
+                          type="button"
+                          onClick={() => onNavigateChart(link.target.id)}
+                          className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left cursor-pointer transition-[border-color,background-color,transform] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--bg-elevated)] hover:translate-x-0.5"
+                        >
+                          {content}
+                        </button>
+                      );
+                    }
+
                     return (
-                      <button
+                      <div
                         key={link.key}
-                        type="button"
-                        onClick={() => onNavigateChart(link.target.id)}
-                        className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left cursor-pointer transition-[border-color,background-color,transform] duration-150 hover:border-[var(--accent-border)] hover:bg-[var(--bg-elevated)] hover:translate-x-0.5"
+                        className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)]/70 px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left opacity-80"
                       >
                         {content}
-                      </button>
+                      </div>
                     );
-                  }
-
-                  return (
-                    <div
-                      key={link.key}
-                      className="w-full rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)]/70 px-2.5 py-2 grid grid-cols-[68px_1fr_auto] items-center gap-3 text-left opacity-80"
-                    >
-                      {content}
-                    </div>
-                  );
-                })}
+                  })}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </div>
-      </aside>
-    </>
+      </section>
+    </div>
   );
 }

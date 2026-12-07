@@ -1,6 +1,6 @@
 ---
-name: data-charts — Tactile Cobalt
-description: Dark-first, high-density, calm design system for the Interactive Chart Advisor (Tailwind CSS + custom Apache ECharts theme).
+name: ChartCraft — Tactile Cobalt
+description: Dark-first, high-density, calm design system for ChartCraft (Interactive Chart Advisor) using Tailwind CSS, Barlow Condensed brand display type, and a custom Apache ECharts theme.
 colors:
   canvas: '#0C111D'
   surface: '#131B2E'
@@ -73,7 +73,7 @@ spacing:
   grid-gap: '12px'
   card-pad: '12px'
   preview-height: '108px'
-  inspector-width: '560px'
+  inspector-width: '1120px'
 components:
   chart-card:
     background: '{colors.surface}'
@@ -91,7 +91,7 @@ components:
     background: '{colors.surface}'
     border: '{colors.border-subtle}'
     radius: '{rounded.xl}'
-  inspector-drawer:
+  inspector-modal:
     background: '{colors.surface}'
     border: '{colors.border-strong}'
     width: '{spacing.inspector-width}'
@@ -118,7 +118,7 @@ components:
 
 # Layout & Spacing
 
-- **Single-page architecture:** Top header → compact unified decision filter panel → dense 4-column chart gallery → slide-over Detail Inspector drawer (`{spacing.inspector-width}` on desktop, full width on mobile).
+- **Single-page architecture with signature left rail:** Fixed architectural left rail (`172px` wide on desktop `>= 1280px`, hidden below) displaying `CHARTCRAFT` rotated 90° (`writing-mode: vertical-rl; transform: rotate(180deg)`) in **Barlow Condensed 800** (bundled offline via `@fontsource/barlow-condensed`) with **Split Outline** fill (`CHART` solid `#F8FAFC`, `CRAFT` transparent with `2px` `#F8FAFC` stroke) on a clean dark canvas. Main content flows to the right: top header → compact unified decision filter panel → dense 4-column chart gallery → Hybrid Centered Workspace Modal (`1120px` desktop with `Expand` toggle, full-viewport by default on `<= 900px` mobile).
 - **Dense 4-column default:** Desktop (`>= 1120px`) renders 4 columns with `{spacing.grid-gap}` gutters and `{spacing.card-pad}` card padding to minimize vertical scrolling while keeping generous breathing room inside each `{spacing.preview-height}` chart well.
 - **Responsive breakpoints:** 4 columns (`>= 1120px`) → 3 columns (`>= 840px`) → 2 columns (`>= 560px`) → 1 column (`< 560px`).
 
@@ -136,7 +136,7 @@ components:
 - **Decision Filter Panel:** Prominent bordered panel (`{colors.border-strong}`). Top block leads with `"What do you want to visualize?"` on its own dedicated heading line (`14.5px`, `{colors.text-primary}`, weight `600`), followed directly underneath by tappable intent chips (`13px`, `7px 14px` padding). Bottom row separated by a subtle hairline holds plain-English data constraints (category count, time axis, negative values, outliers) + live `fit / caution / avoid` summary counters.
 - **Chart Card (`{components.chart-card}`):** Top recessed `{components.chart-well}` with a crisp lightweight inline SVG preview (never a live ECharts instance in the grid) → Title + primary intent + Status Pill → up to 3-line plain-English rationale.
 - **Gallery Re-Ranking Motion (FLIP):** When filters change a card's score or grid position, cards smoothly glide to their new positions using a FLIP layout transition (`340ms cubic-bezier(0.22, 1, 0.36, 1)`) instead of snapping abruptly; respects `prefers-reduced-motion: reduce`.
-- **Detail Inspector Drawer (`{components.inspector-drawer}`):** Opens on card click without leaving the page. Contains the full interactive **Apache ECharts** canvas (using the Tactile Cobalt custom theme, `ResizeObserver`, `dispose()`, and `aria` module), honest scoring callout, Strengths / Watch-out-for, Do / Don't, and clickable **Semantic Link Cards** (`Better alternative when…`, `Often confused with…`, `Variants`, `Scales better to…`) — each featuring a compact miniature SVG chart preview (`68×40px` recessed thumbnail) beside the title and condition, navigating directly within the drawer.
+- **Hybrid Detail Workspace Modal (`{components.inspector-modal}`):** Opens centered on desktop (`max-width: 1120px`, `height: min(86vh, 780px)`) with a 2-column split (pinned left interactive **Apache ECharts** stage with `Explore` / `Bad vs. Good` modes and live data switches; scrollable right decision brief) and an **`Expand` / `Restore`** toggle for full-viewport (`100vw × 100vh`). On mobile (`<= 900px`), opens full-viewport by default and hides the `Expand` button. Always displays the chart's evergreen `summary` right beneath the title in the header, separate from the tinted **Honest Fit Callout** on the right rail explaining why it fits or dropped under current filters. Replaces 4 stacked text boxes with a **Compact Tabbed Brief** (`Do & Don't` using `✓` emerald / `✕` rose contrast rows | `Strengths & Limits` | `Common Mistakes`) above clickable **Semantic Link Cards** (`68×40px` miniature SVG thumbnails).
 - **Empty & Keyboard States:** If a filter combination yields zero `recommended` charts, show a calm banner explaining why and offering a one-click "Reset filters" action while still displaying `conditional` / `not-recommended` charts with reasons. Full keyboard support (`Tab`, `Enter`/`Space` to open card, `Escape` to close inspector).
 
 # Do's and Don'ts

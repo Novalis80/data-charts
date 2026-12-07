@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@fontsource/barlow-condensed": "^5.3.1",
     "echarts": "^5.6.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"

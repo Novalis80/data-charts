@@ -42,10 +42,18 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
-      <main className="mx-auto max-w-[1360px] px-6 pt-6 pb-16">
+      {/* Signature 90° rotated architectural brand rail (desktop >= 1280px) */}
+      <aside className="brand-rail" aria-hidden="true">
+        <div className="rail-wordmark">
+          <span className="rail-wordmark-chart">CHART</span>
+          <span className="rail-wordmark-craft">CRAFT</span>
+        </div>
+      </aside>
+
+      <main className="app-shell">
         <header className="mb-5 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <h1 className="flex items-center gap-2.5 text-[24px] font-semibold leading-[1.25] tracking-[-0.025em] text-[var(--text-primary)]">
+            <h1 className="flex items-center gap-2.5 text-[24px] font-bold leading-[1.25] tracking-[-0.03em] text-[var(--text-primary)]">
               <span
                 aria-hidden="true"
                 className="w-7 h-7 rounded-[8px] bg-[var(--accent-soft)] border border-[var(--accent-border)] grid place-items-center"
@@ -70,7 +78,12 @@ export function App() {
                   />
                 </svg>
               </span>
-              <span>data-charts</span>
+              <span>
+                Chart
+                <span className="font-medium text-[var(--accent-text)]">
+                  Craft
+                </span>
+              </span>
             </h1>
             <p className="mt-1 text-[13.5px] text-[var(--text-secondary)]">
               Pick a goal and your data constraints to see which charts fit—and

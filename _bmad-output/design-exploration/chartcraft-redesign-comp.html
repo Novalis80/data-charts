@@ -1,0 +1,1265 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ChartCraft — Redesign Exploration Comp (Sally UX)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@800&family=JetBrains+Mono:wght@800&family=Space+Grotesk:wght@700&family=Syne:wght@800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg-canvas: #0c111d;
+      --bg-surface: #131b2e;
+      --bg-surface-hover: #18233b;
+      --bg-elevated: #1c2842;
+      --bg-chart-well: #0f1626;
+      --border-subtle: #243047;
+      --border-strong: #364663;
+
+      --text-primary: #f8fafc;
+      --text-secondary: #9fb0c7;
+      --text-muted: #64748b;
+
+      --accent: #60a5fa;
+      --accent-soft: rgba(96, 165, 250, 0.15);
+      --accent-border: rgba(96, 165, 250, 0.42);
+      --accent-text: #93c5fd;
+
+      --status-rec-bg: rgba(16, 185, 129, 0.13);
+      --status-rec-border: rgba(52, 211, 153, 0.32);
+      --status-rec-text: #34d399;
+
+      --status-cond-bg: rgba(245, 158, 11, 0.13);
+      --status-cond-border: rgba(251, 191, 36, 0.34);
+      --status-cond-text: #fbbf24;
+
+      --status-not-bg: rgba(244, 63, 94, 0.12);
+      --status-not-border: rgba(251, 113, 133, 0.32);
+      --status-not-text: #fb7185;
+
+      --c1: #60a5fa;
+      --c2: #34d399;
+      --c3: #c084fc;
+      --c4: #fbbf24;
+      --c5: #fb7185;
+      --c6: #38bdf8;
+      --chart-grid: #1e293b;
+      --chart-axis: #3b4c6b;
+
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* Prototype-only top bar (excluded from production app) */
+    .comp-bar {
+      position: sticky;
+      top: 0;
+      z-index: 90;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 9px 20px;
+      background: rgba(12, 17, 29, 0.92);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border-strong);
+      font-size: 12px;
+    }
+    .comp-bar-title {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--accent-text);
+    }
+    .comp-bar-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+    }
+    .comp-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-muted);
+    }
+    .seg {
+      display: inline-flex;
+      padding: 2px;
+      border-radius: 8px;
+      background: var(--bg-chart-well);
+      border: 1px solid var(--border-subtle);
+      gap: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--text-secondary);
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 11.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .seg button.active {
+      background: var(--accent-soft);
+      color: var(--accent-text);
+    }
+    .seg button:hover:not(.active) { color: var(--text-primary); }
+
+    /* ============================================================
+       SIGNATURE ARCHITECTURAL LEFT RAIL (Fonts + Textures + Plain White)
+       ============================================================ */
+    .brand-rail {
+      position: fixed;
+      top: 38px;
+      left: 0;
+      bottom: 0;
+      width: 172px;
+      pointer-events: none;
+      z-index: 5;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Optional background texture: Precision Chart Ruler & Micro-Grid */
+    .brand-rail[data-texture="ruler"] {
+      background-color: rgba(15, 22, 38, 0.55);
+      background-image:
+        radial-gradient(rgba(147, 197, 253, 0.22) 1px, transparent 1px),
+        repeating-linear-gradient(
+          180deg,
+          transparent 0px,
+          transparent 23px,
+          rgba(96, 165, 250, 0.26) 23px,
+          rgba(96, 165, 250, 0.26) 24px
+        );
+      background-size: 16px 16px, 10px 24px;
+      background-position: 0 0, right top;
+      background-repeat: repeat, repeat-y;
+      border-right: 1px solid rgba(96, 165, 250, 0.24);
+    }
+
+    .brand-rail[data-texture="grid"] {
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.08) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.08) 1px, transparent 1px);
+      background-size: 20px 20px;
+      border-right: 1px solid rgba(54, 70, 99, 0.45);
+    }
+
+    .rail-wordmark {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      height: 100%;
+      writing-mode: vertical-rl;
+      transform: rotate(180deg);
+      white-space: nowrap;
+      text-transform: uppercase;
+      user-select: none;
+      line-height: 0.85;
+      transition: all 180ms ease;
+    }
+
+    /* 4 Chart-Matched Display Fonts */
+    .brand-rail[data-font="barlow"] .rail-wordmark {
+      font-family: "Barlow Condensed", sans-serif;
+      font-weight: 800;
+      font-size: clamp(118px, 15.5vh, 178px);
+      letter-spacing: 0.01em;
+    }
+    .brand-rail[data-font="space"] .rail-wordmark {
+      font-family: "Space Grotesk", sans-serif;
+      font-weight: 700;
+      font-size: clamp(78px, 10.2vh, 120px);
+      letter-spacing: -0.02em;
+    }
+    .brand-rail[data-font="syne"] .rail-wordmark {
+      font-family: "Syne", sans-serif;
+      font-weight: 800;
+      font-size: clamp(68px, 8.6vh, 102px);
+      letter-spacing: -0.02em;
+    }
+    .brand-rail[data-font="mono"] .rail-wordmark {
+      font-family: "JetBrains Mono", monospace;
+      font-weight: 800;
+      font-size: clamp(72px, 9.5vh, 112px);
+      letter-spacing: -0.03em;
+    }
+
+    /* 4 Distinct Visual Fills */
+    /* 1. Plain bold white */
+    .brand-rail[data-fill="plain-white"] .rail-wordmark {
+      color: #f8fafc;
+    }
+    /* 2. Split-weight editorial: CHART solid white + CRAFT crisp outline */
+    .brand-rail[data-fill="split-outline"] .rail-wordmark .w-chart {
+      color: #f8fafc;
+    }
+    .brand-rail[data-fill="split-outline"] .rail-wordmark .w-craft {
+      color: transparent;
+      -webkit-text-stroke: 2px rgba(248, 250, 252, 0.85);
+    }
+    /* 3. Diagonal engraved hatch texture inside the letters */
+    .brand-rail[data-fill="hatch"] .rail-wordmark {
+      background-image: repeating-linear-gradient(
+        -45deg,
+        #f8fafc 0px,
+        #f8fafc 3px,
+        rgba(96, 165, 250, 0.22) 3px,
+        rgba(96, 165, 250, 0.22) 6px
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      -webkit-text-stroke: 1px rgba(248, 250, 252, 0.55);
+    }
+    /* 4. Crisp white with Cobalt highlight on CRAFT */
+    .brand-rail[data-fill="cobalt-accent"] .rail-wordmark .w-chart {
+      color: #f8fafc;
+    }
+    .brand-rail[data-fill="cobalt-accent"] .rail-wordmark .w-craft {
+      color: #60a5fa;
+    }
+
+    @media (max-width: 1279px) {
+      .brand-rail { display: none; }
+      .app-shell { padding-left: 24px !important; }
+    }
+
+    /* Main Workspace Shell */
+    .app-shell {
+      max-width: 1520px;
+      margin: 0 auto;
+      padding: 24px 28px 64px 196px;
+    }
+
+    .app-header {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 18px;
+    }
+    .brand-lockup {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, rgba(96, 165, 250, 0.25), rgba(52, 211, 153, 0.15));
+      border: 1px solid var(--accent-border);
+      display: grid;
+      place-items: center;
+    }
+    .app-header h1 {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+    }
+    .app-header h1 span {
+      color: var(--accent-text);
+      font-weight: 500;
+    }
+    .app-subtitle {
+      margin: 4px 0 0;
+      font-size: 13.5px;
+      color: var(--text-secondary);
+    }
+
+    /* Filter Panel */
+    .filter-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 16px;
+      padding: 16px 18px;
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .filter-panel h2 {
+      margin: 0;
+      font-size: 14.5px;
+      font-weight: 600;
+    }
+    .chip-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    .chip {
+      border-radius: 999px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      color: var(--text-secondary);
+      padding: 6px 13px;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent-soft);
+      border-color: var(--accent-border);
+      color: var(--accent-text);
+    }
+    .constraint-row {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 11px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      color: var(--text-secondary);
+    }
+    .summary-dots {
+      display: flex;
+      gap: 12px;
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+    }
+
+    /* Dense 4-Column Gallery */
+    .gallery-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+    }
+    @media (max-width: 1119px) { .gallery-grid { grid-template-columns: repeat(3, 1fr); } }
+    @media (max-width: 839px)  { .gallery-grid { grid-template-columns: repeat(2, 1fr); } }
+    @media (max-width: 559px)  { .gallery-grid { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 16px;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      cursor: pointer;
+      transition: transform 150ms ease, border-color 150ms ease, background 150ms ease, opacity 150ms ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      background: var(--bg-surface-hover);
+      border-color: var(--border-strong);
+    }
+    .card.not-rec { opacity: 0.65; }
+    .card.not-rec:hover { opacity: 0.94; }
+
+    .well {
+      height: 108px;
+      border-radius: 12px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .well svg { width: 100%; height: 100%; display: block; }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title { margin: 0; font-size: 14.5px; font-weight: 600; }
+    .card-intent { margin: 2px 0 0; font-size: 11px; color: var(--text-muted); }
+
+    .pill {
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-size: 11px;
+      font-weight: 500;
+      border: 1px solid transparent;
+      white-space: nowrap;
+    }
+    .pill.rec { background: var(--status-rec-bg); border-color: var(--status-rec-border); color: var(--status-rec-text); }
+    .pill.cond { background: var(--status-cond-bg); border-color: var(--status-cond-border); color: var(--status-cond-text); }
+    .pill.not { background: var(--status-not-bg); border-color: var(--status-not-border); color: var(--status-not-text); }
+
+    .card-reason { margin: 0; font-size: 12.5px; color: var(--text-secondary); }
+    .card-reason.cond { color: var(--status-cond-text); }
+    .card-reason.not { color: var(--status-not-text); }
+
+    /* ============================================================
+       HYBRID WORKSPACE MODAL (Centered 1080px <-> Full-Viewport)
+       ============================================================ */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: rgba(5, 9, 18, 0.72);
+      backdrop-filter: blur(6px);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-backdrop.expanded { padding: 0; }
+
+    .workspace-modal {
+      width: min(1120px, 100%);
+      height: min(86vh, 780px);
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 18px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 28px 80px rgba(0, 0, 0, 0.55);
+      transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                  height 220ms cubic-bezier(0.22, 1, 0.36, 1),
+                  border-radius 220ms ease;
+    }
+    .modal-backdrop.expanded .workspace-modal {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      border: 0;
+    }
+
+    .modal-header {
+      padding: 16px 22px;
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      background: rgba(15, 22, 38, 0.45);
+    }
+    .modal-title-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .modal-title-row h2 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -0.02em;
+    }
+    .modal-intent {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: var(--text-muted);
+    }
+    /* Evergreen general description — ALWAYS visible even when chart drops */
+    .modal-evergreen-summary {
+      margin: 6px 0 0;
+      font-size: 13px;
+      color: var(--text-secondary);
+      max-width: 72ch;
+    }
+
+    .modal-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .icon-btn {
+      height: 32px;
+      padding: 0 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .icon-btn:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background: var(--bg-elevated);
+    }
+
+    /* 2-Column Workspace Body */
+    .modal-body {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1.32fr) minmax(320px, 0.88fr);
+    }
+    @media (max-width: 900px) {
+      .modal-backdrop { padding: 0; }
+      .workspace-modal {
+        width: 100vw;
+        height: 100vh;
+        border-radius: 0;
+        border: 0;
+      }
+      #expand-btn { display: none; }
+      .modal-body { grid-template-columns: 1fr; overflow-y: auto; }
+      .stage-col { border-right: 0; border-bottom: 1px solid var(--border-subtle); overflow-y: visible; }
+      .brief-col { overflow-y: visible; }
+    }
+
+    /* Left Stage: Chart + Modes + Controls (stays pinned while right side scrolls!) */
+    .stage-col {
+      padding: 18px 22px;
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-height: 0;
+      overflow-y: auto;
+    }
+    .stage-toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .phase3-badge {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(148, 163, 184, 0.14);
+      color: var(--text-muted);
+      margin-left: 4px;
+    }
+
+    .stage-canvas {
+      flex: 1;
+      min-height: 290px;
+      border-radius: 14px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      position: relative;
+    }
+    .stage-canvas svg { width: 100%; height: 240px; }
+
+    .controls-strip {
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 14px;
+      font-size: 11.5px;
+      color: var(--text-secondary);
+    }
+
+    .compare-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .compare-btn {
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      color: var(--text-secondary);
+      padding: 8px 12px;
+      text-align: left;
+      cursor: pointer;
+    }
+    .compare-btn.active-bad {
+      background: var(--status-not-bg);
+      border-color: var(--status-not-border);
+      color: var(--status-not-text);
+    }
+    .compare-btn.active-good {
+      background: var(--status-rec-bg);
+      border-color: var(--status-rec-border);
+      color: var(--status-rec-text);
+    }
+    .compare-callout {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      border: 1px solid var(--status-not-border);
+      background: var(--status-not-bg);
+      color: var(--status-not-text);
+    }
+    .compare-callout.good {
+      border-color: var(--status-rec-border);
+      background: var(--status-rec-bg);
+      color: var(--status-rec-text);
+    }
+
+    /* Right Rail: Honest Drop Reason + Engaging Guidance + Semantic Links */
+    .brief-col {
+      padding: 18px 20px 28px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .fit-callout {
+      border-radius: 12px;
+      padding: 11px 13px;
+      border: 1px solid var(--status-not-border);
+      background: var(--status-not-bg);
+      color: var(--status-not-text);
+      font-size: 12.5px;
+    }
+    .fit-callout.rec {
+      border-color: var(--status-rec-border);
+      background: var(--status-rec-bg);
+      color: var(--status-rec-text);
+    }
+    .fit-callout-eyebrow {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      opacity: 0.85;
+      margin-bottom: 4px;
+    }
+
+    .eyebrow {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      margin: 0 0 8px;
+    }
+
+    /* OPTION A: Scannable Do / Don't contrast rows + Collapsible Accordion */
+    .rule-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .rule-row {
+      display: grid;
+      grid-template-columns: 20px 1fr;
+      gap: 8px;
+      align-items: start;
+      padding: 7px 10px;
+      border-radius: 9px;
+      background: var(--bg-chart-well);
+      border-left: 2.5px solid var(--status-rec-text);
+      font-size: 12.5px;
+      color: var(--text-primary);
+    }
+    .rule-row.dont {
+      border-left-color: var(--status-not-text);
+      color: var(--text-secondary);
+    }
+    .rule-badge {
+      font-weight: 700;
+      font-size: 12px;
+      line-height: 1.4;
+      color: var(--status-rec-text);
+    }
+    .rule-row.dont .rule-badge { color: var(--status-not-text); }
+
+    details.disclosure {
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      background: rgba(15, 22, 38, 0.55);
+      overflow: hidden;
+    }
+    details.disclosure summary {
+      list-style: none;
+      padding: 10px 12px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      font-weight: 500;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+    details.disclosure summary:hover { color: var(--text-primary); background: var(--bg-surface-hover); }
+    details.disclosure[open] summary { border-bottom: 1px solid var(--border-subtle); color: var(--text-primary); }
+    .disclosure-body {
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      font-size: 12.5px;
+      color: var(--text-secondary);
+    }
+    .mini-bullet-list { margin: 4px 0 0; padding-left: 16px; display: flex; flex-direction: column; gap: 4px; }
+
+    /* OPTION B: Compact Tabbed Brief */
+    .brief-tabs {
+      display: flex;
+      gap: 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 10px;
+    }
+    .brief-tab {
+      border: 0;
+      background: transparent;
+      color: var(--text-muted);
+      padding: 7px 10px;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -1px;
+    }
+    .brief-tab.active {
+      color: var(--accent-text);
+      border-bottom-color: var(--accent);
+    }
+    .brief-tab:hover:not(.active) { color: var(--text-primary); }
+
+    /* Semantic Links */
+    .sem-list { display: flex; flex-direction: column; gap: 8px; }
+    .sem-card {
+      display: grid;
+      grid-template-columns: 64px 1fr auto;
+      gap: 10px;
+      align-items: center;
+      padding: 8px 10px;
+      border-radius: 10px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-chart-well);
+      text-align: left;
+      cursor: pointer;
+      transition: all 140ms ease;
+    }
+    .sem-card:hover {
+      border-color: var(--accent-border);
+      background: var(--bg-elevated);
+      transform: translateX(2px);
+    }
+    .sem-thumb {
+      width: 64px;
+      height: 38px;
+      border-radius: 6px;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-canvas);
+      padding: 4px;
+    }
+    .sem-thumb svg { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <!-- PROTOTYPE-ONLY COMP BAR -->
+  <div class="comp-bar">
+    <div class="comp-bar-title">
+      <span>🎨 Sally UX · ChartCraft Identity Lab</span>
+    </div>
+    <div class="comp-bar-controls">
+      <div class="comp-group">
+        <span>Font:</span>
+        <div class="seg" id="font-switch">
+          <button class="active" data-val="barlow">Barlow Condensed</button>
+          <button data-val="space">Space Grotesk</button>
+          <button data-val="syne">Syne</button>
+          <button data-val="mono">JetBrains Mono</button>
+        </div>
+      </div>
+      <div class="comp-group">
+        <span>Fill:</span>
+        <div class="seg" id="fill-switch">
+          <button class="active" data-val="plain-white">Plain White</button>
+          <button data-val="split-outline">Split Outline</button>
+          <button data-val="hatch">Engraved Hatch</button>
+          <button data-val="cobalt-accent">White + Cobalt</button>
+        </div>
+      </div>
+      <div class="comp-group">
+        <span>Texture:</span>
+        <div class="seg" id="texture-switch">
+          <button class="active" data-val="ruler">Axis Ruler</button>
+          <button data-val="grid">Graph Paper</button>
+          <button data-val="none">Clean</button>
+        </div>
+      </div>
+      <div class="comp-group">
+        <span>Guidance:</span>
+        <div class="seg" id="guidance-switch">
+          <button class="active" data-val="option-a">A: Contrast</button>
+          <button data-val="option-b">B: Tabs</button>
+        </div>
+      </div>
+      <div class="comp-group">
+        <div class="seg">
+          <button id="open-donut-btn">Open Detail</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- SIGNATURE LEFT ARCHITECTURAL TYPOGRAPHIC RAIL -->
+  <aside class="brand-rail" id="brand-rail" data-font="barlow" data-fill="plain-white" data-texture="ruler" aria-hidden="true">
+    <div class="rail-wordmark"><span class="w-chart">CHART</span><span class="w-craft">CRAFT</span></div>
+  </aside>
+
+  <!-- GALLERY SHELL -->
+  <main class="app-shell">
+    <header class="app-header">
+      <div>
+        <div class="brand-lockup">
+          <div class="brand-mark" aria-hidden="true">
+            <svg width="17" height="17" viewBox="0 0 16 16" fill="none">
+              <rect x="2" y="8" width="3" height="6" rx="1" fill="var(--c1)"/>
+              <rect x="6.5" y="4" width="3" height="10" rx="1" fill="var(--c2)"/>
+              <rect x="11" y="2" width="3" height="12" rx="1" fill="var(--c3)"/>
+            </svg>
+          </div>
+          <h1>Chart<span>Craft</span></h1>
+        </div>
+        <p class="app-subtitle">Pick a goal and your data constraints to see which charts fit—and which ones break.</p>
+      </div>
+    </header>
+
+    <section class="filter-panel">
+      <h2>What do you want to visualize?</h2>
+      <div class="chip-row">
+        <button class="chip active">All (10)</button>
+        <button class="chip">Compare categories</button>
+        <button class="chip">Change over time</button>
+        <button class="chip">Part of a whole</button>
+        <button class="chip">Distribution &amp; spread</button>
+        <button class="chip">Relationship</button>
+      </div>
+      <div class="constraint-row">
+        <div>
+          <strong>Categories:</strong> Medium (6–15) &nbsp;·&nbsp;
+          <strong>Time axis:</strong> None &nbsp;·&nbsp;
+          <strong>± Negative values:</strong> Off
+        </div>
+        <div class="summary-dots">
+          <span style="color: var(--status-rec-text)">● 5 fit</span>
+          <span style="color: var(--status-cond-text)">● 1 caution</span>
+          <span style="color: var(--status-not-text)">● 4 avoid</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="gallery-grid">
+      <article class="card" data-open="bar-chart">
+        <div class="well">
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="52" y1="12" x2="52" y2="98" stroke="var(--chart-axis)"/>
+            <rect x="52" y="16" width="166" height="14" rx="4" fill="var(--c1)"/>
+            <rect x="52" y="36" width="128" height="14" rx="4" fill="var(--c1)" fill-opacity="0.72"/>
+            <rect x="52" y="56" width="96" height="14" rx="4" fill="var(--c1)" fill-opacity="0.52"/>
+            <rect x="52" y="76" width="58" height="14" rx="4" fill="var(--c1)" fill-opacity="0.34"/>
+          </svg>
+        </div>
+        <div class="card-top">
+          <div><h3 class="card-title">Bar Chart</h3><p class="card-intent">Compare categories</p></div>
+          <span class="pill rec">Recommended</span>
+        </div>
+        <p class="card-reason">Compares discrete categories accurately along a shared zero baseline—ideal up to ~15 items.</p>
+      </article>
+
+      <article class="card" data-open="treemap">
+        <div class="well">
+          <svg viewBox="0 0 240 110" fill="none">
+            <rect x="18" y="12" width="104" height="54" rx="5" fill="var(--c1)" fill-opacity="0.88"/>
+            <rect x="18" y="70" width="66" height="28" rx="5" fill="var(--c1)" fill-opacity="0.48"/>
+            <rect x="88" y="70" width="34" height="28" rx="5" fill="var(--c1)" fill-opacity="0.28"/>
+            <rect x="126" y="12" width="56" height="48" rx="5" fill="var(--c2)" fill-opacity="0.85"/>
+            <rect x="186" y="12" width="36" height="48" rx="5" fill="var(--c2)" fill-opacity="0.48"/>
+            <rect x="126" y="64" width="96" height="34" rx="5" fill="var(--c3)" fill-opacity="0.78"/>
+          </svg>
+        </div>
+        <div class="card-top">
+          <div><h3 class="card-title">Treemap</h3><p class="card-intent">Part of a whole</p></div>
+          <span class="pill rec">Recommended</span>
+        </div>
+        <p class="card-reason">Displays hierarchical part-to-whole proportions compactly when you have 8+ categories.</p>
+      </article>
+
+      <article class="card" data-open="stacked-bar-chart">
+        <div class="well">
+          <svg viewBox="0 0 240 110" fill="none">
+            <line x1="28" y1="90" x2="220" y2="90" stroke="var(--chart-axis)"/>
+            <rect x="40" y="54" width="24" height="36" rx="2" fill="var(--c1)"/>
+            <rect x="40" y="34" width="24" height="19" rx="2" fill="var(--c2)"/>
+            <rect x="82" y="48" width="24" height="42" rx="2" fill="var(--c1)"/>
+            <rect x="82" y="24" width="24" height="23" rx="2" fill="var(--c2)"/>
+            <rect x="124" y="60" width="24" height="30" rx="2" fill="var(--c1)"/>
+            <rect x="124" y="38" width="24" height="21" rx="2" fill="var(--c2)"/>
+            <rect x="166" y="44" width="24" height="46" rx="2" fill="var(--c1)"/>
+            <rect x="166" y="26" width="24" height="17" rx="2" fill="var(--c2)"/>
+          </svg>
+        </div>
+        <div class="card-top">
+          <div><h3 class="card-title">Stacked Bar Chart</h3><p class="card-intent">Part of a whole</p></div>
+          <span class="pill rec">Recommended</span>
+        </div>
+        <p class="card-reason">Shows both combined totals and how each category breaks down into sub-parts.</p>
+      </article>
+
+      <article class="card not-rec" data-open="donut-chart">
+        <div class="well">
+          <svg viewBox="0 0 240 110" fill="none">
+            <g transform="translate(120,55)">
+              <circle r="36" stroke="var(--c1)" stroke-width="14" stroke-dasharray="105 226" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c2)" stroke-width="14" stroke-dasharray="62 226" stroke-dashoffset="-108" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c3)" stroke-width="14" stroke-dasharray="38 226" stroke-dashoffset="-173" transform="rotate(-90)"/>
+              <circle r="36" stroke="var(--c4)" stroke-width="14" stroke-dasharray="14 226" stroke-dashoffset="-214" transform="rotate(-90)"/>
+              <text x="0" y="4" text-anchor="middle" fill="var(--text-primary)" font-size="12" font-weight="600" font-family="var(--font-mono)">100%</text>
+            </g>
+          </svg>
+        </div>
+        <div class="card-top">
+          <div><h3 class="card-title">Donut Chart</h3><p class="card-intent">Part of a whole</p></div>
+          <span class="pill not">Not recommended</span>
+        </div>
+        <p class="card-reason not">More than 5–6 slices turn a donut into unreadable slivers. Switch to a sorted horizontal bar chart or treemap.</p>
+      </article>
+    </section>
+  </main>
+
+  <!-- HYBRID WORKSPACE MODAL (starts closed so you see the full left rail immediately) -->
+  <div class="modal-backdrop" id="modal-backdrop">
+    <section class="workspace-modal" role="dialog" aria-modal="true" aria-labelledby="m-title">
+      <header class="modal-header">
+        <div>
+          <div class="modal-title-row">
+            <h2 id="m-title">Donut Chart</h2>
+            <span class="pill not" id="m-pill">Not recommended</span>
+            <span class="modal-intent" id="m-intent">Part of a whole</span>
+          </div>
+          <!-- NEW: Evergreen chart description ALWAYS visible -->
+          <p class="modal-evergreen-summary" id="m-summary">
+            A circular ring divided into proportional arcs that show how a few positive parts add up to 100%, with center space for a headline total.
+          </p>
+        </div>
+        <div class="modal-actions">
+          <button class="icon-btn" id="expand-btn" title="Toggle full-screen workspace">⤢ Expand</button>
+          <button class="icon-btn" id="close-btn" aria-label="Close">✕</button>
+        </div>
+      </header>
+
+      <div class="modal-body">
+        <!-- LEFT STAGE: BIG INTERACTIVE CHART + MODES -->
+        <div class="stage-col">
+          <div class="stage-toolbar">
+            <div class="seg" id="mode-tabs">
+              <button class="active" data-mode="compare">Bad vs. Good</button>
+              <button data-mode="explore">Explore</button>
+              <button data-mode="data" disabled style="opacity:0.55;cursor:not-allowed">Your Data <span class="phase3-badge">Phase 3</span></button>
+            </div>
+            <span style="font-size:11.5px;color:var(--text-muted)">Website traffic share across 10 channels</span>
+          </div>
+
+          <div class="compare-toggle" id="compare-toggle">
+            <button class="compare-btn active-bad" data-side="bad">
+              <div style="font-family:var(--font-mono);font-size:10px;text-transform:uppercase;opacity:.85">Bad</div>
+              <div style="font-weight:600;margin-top:2px">10-slice donut</div>
+            </button>
+            <button class="compare-btn" data-side="good">
+              <div style="font-family:var(--font-mono);font-size:10px;text-transform:uppercase;opacity:.85">Good</div>
+              <div style="font-weight:600;margin-top:2px">Sorted horizontal bar</div>
+            </button>
+          </div>
+
+          <div class="stage-canvas" id="stage-canvas">
+            <!-- Swaps visually between 10-slice donut and sorted bar -->
+          </div>
+
+          <div class="compare-callout" id="compare-callout">
+            <strong>Why this breaks:</strong> Ten slices create nearly identical angles and tiny slivers. Readers have to bounce between the ring and legend just to rank channels.
+          </div>
+
+          <div class="controls-strip" id="explore-controls" style="display:none">
+            <span><strong>Sort:</strong> Default · High → Low · Low → High</span>
+            <span><strong>Show:</strong> All · Top 4</span>
+          </div>
+        </div>
+
+        <!-- RIGHT RAIL: FIT REASON + PROGRESSIVE DISCLOSURE GUIDANCE + SEMANTIC LINKS -->
+        <div class="brief-col">
+          <!-- SEPARATE from evergreen summary: explains WHY it scored this way right now -->
+          <div class="fit-callout" id="m-fit-callout">
+            <div class="fit-callout-eyebrow" id="m-fit-eyebrow">Why it dropped under your current filters</div>
+            <div id="m-fit-text">More than 5–6 slices turn a donut into unreadable slivers (Categories: Medium 6–15). Switch to a sorted horizontal bar chart or treemap.</div>
+          </div>
+
+          <!-- GUIDANCE CONTAINER (Switches between Option A and Option B) -->
+          <div id="guidance-option-a">
+            <h3 class="eyebrow">Key rules at a glance</h3>
+            <div class="rule-list">
+              <div class="rule-row"><span class="rule-badge">✓</span><span>Keep slices to 2–5 maximum and group smaller items into "Other".</span></div>
+              <div class="rule-row"><span class="rule-badge">✓</span><span>Order slices clockwise from 12 o'clock, largest to smallest.</span></div>
+              <div class="rule-row dont"><span class="rule-badge">✕</span><span>Don't compare two donuts side by side—arc differences are hard to judge.</span></div>
+              <div class="rule-row dont"><span class="rule-badge">✕</span><span>Don't use for negative values or parts that don't sum to a meaningful whole.</span></div>
+            </div>
+
+            <div style="margin-top:10px;display:flex;flex-direction:column;gap:8px">
+              <details class="disclosure">
+                <summary>
+                  <span>Strengths &amp; watch-outs</span>
+                  <span style="font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">4 notes ▾</span>
+                </summary>
+                <div class="disclosure-body">
+                  <div>
+                    <strong style="color:var(--status-rec-text);font-size:11.5px">Strengths</strong>
+                    <ul class="mini-bullet-list">
+                      <li>Instantly communicates part-to-whole (100%) to non-technical audiences.</li>
+                      <li>Center hole fits a bold KPI headline number cleanly.</li>
+                    </ul>
+                  </div>
+                  <div>
+                    <strong style="color:var(--status-cond-text);font-size:11.5px">Watch out for</strong>
+                    <ul class="mini-bullet-list">
+                      <li>Humans judge arc angles far worse than aligned bar lengths.</li>
+                      <li>Breaks down fast once values are close or exceed 5 slices.</li>
+                    </ul>
+                  </div>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <div id="guidance-option-b" style="display:none">
+            <div class="brief-tabs" id="brief-tabs">
+              <button class="brief-tab active" data-tab="rules">Do &amp; Don't</button>
+              <button class="brief-tab" data-tab="tradeoffs">Strengths &amp; Limits</button>
+              <button class="brief-tab" data-tab="mistakes">Common Mistakes</button>
+            </div>
+            <div id="tab-rules" class="rule-list">
+              <div class="rule-row"><span class="rule-badge">✓</span><span>Keep slices to 2–5 maximum and group smaller items into "Other".</span></div>
+              <div class="rule-row"><span class="rule-badge">✓</span><span>Order slices clockwise from 12 o'clock, largest to smallest.</span></div>
+              <div class="rule-row dont"><span class="rule-badge">✕</span><span>Don't compare two donuts side by side—arc differences are hard to judge.</span></div>
+              <div class="rule-row dont"><span class="rule-badge">✕</span><span>Don't use for negative values or parts that don't sum to a whole.</span></div>
+            </div>
+            <div id="tab-tradeoffs" style="display:none;font-size:12.5px;color:var(--text-secondary)">
+              <strong style="color:var(--status-rec-text);font-size:11.5px">Strengths</strong>
+              <ul class="mini-bullet-list" style="margin-bottom:10px">
+                <li>Instantly communicates part-to-whole (100%) to non-technical audiences.</li>
+                <li>Center hole fits a bold KPI headline number cleanly.</li>
+              </ul>
+              <strong style="color:var(--status-cond-text);font-size:11.5px">Watch out for</strong>
+              <ul class="mini-bullet-list">
+                <li>Humans judge arc angles far worse than aligned bar lengths.</li>
+                <li>Breaks down fast once values are close or exceed 5 slices.</li>
+              </ul>
+            </div>
+            <div id="tab-mistakes" style="display:none;font-size:12.5px;color:var(--text-secondary)">
+              <ul class="mini-bullet-list">
+                <li>Using 10+ rainbow slices with a separate legend box.</li>
+                <li>Adding 3D tilt that distorts foreground slice area.</li>
+                <li>Plotting percentages that don't actually sum to 100%.</li>
+              </ul>
+            </div>
+          </div>
+
+          <!-- SEMANTIC LINKS -->
+          <div>
+            <h3 class="eyebrow">Better alternatives</h3>
+            <div class="sem-list">
+              <button class="sem-card" id="jump-bar">
+                <div class="sem-thumb">
+                  <svg viewBox="0 0 240 110" fill="none">
+                    <rect x="24" y="16" width="180" height="16" rx="4" fill="var(--c1)"/>
+                    <rect x="24" y="44" width="132" height="16" rx="4" fill="var(--c1)" fill-opacity="0.7"/>
+                    <rect x="24" y="72" width="84" height="16" rx="4" fill="var(--c1)" fill-opacity="0.45"/>
+                  </svg>
+                </div>
+                <div>
+                  <div style="font-size:10px;font-family:var(--font-mono);color:var(--text-muted);text-transform:uppercase">Better alternative when</div>
+                  <div style="font-size:13px;font-weight:600;color:var(--accent-text)">Bar Chart</div>
+                  <div style="font-size:11.5px;color:var(--text-secondary)">You have 6+ categories or close values to rank accurately.</div>
+                </div>
+                <span style="color:var(--accent-text)">→</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const backdrop = document.getElementById('modal-backdrop');
+    const expandBtn = document.getElementById('expand-btn');
+    const brandRail = document.getElementById('brand-rail');
+    const stageCanvas = document.getElementById('stage-canvas');
+    const compareCallout = document.getElementById('compare-callout');
+    const compareToggle = document.getElementById('compare-toggle');
+    const exploreControls = document.getElementById('explore-controls');
+
+    const badSvg = `
+      <svg viewBox="0 0 360 220" fill="none">
+        <g transform="translate(135,110)">
+          <circle r="72" stroke="#60a5fa" stroke-width="26" stroke-dasharray="95 452" transform="rotate(-90)"/>
+          <circle r="72" stroke="#34d399" stroke-width="26" stroke-dasharray="72 452" stroke-dashoffset="-97" transform="rotate(-90)"/>
+          <circle r="72" stroke="#c084fc" stroke-width="26" stroke-dasharray="58 452" stroke-dashoffset="-171" transform="rotate(-90)"/>
+          <circle r="72" stroke="#fbbf24" stroke-width="26" stroke-dasharray="49 452" stroke-dashoffset="-231" transform="rotate(-90)"/>
+          <circle r="72" stroke="#fb7185" stroke-width="26" stroke-dasharray="40 452" stroke-dashoffset="-282" transform="rotate(-90)"/>
+          <circle r="72" stroke="#38bdf8" stroke-width="26" stroke-dasharray="36 452" stroke-dashoffset="-324" transform="rotate(-90)"/>
+          <circle r="72" stroke="#818cf8" stroke-width="26" stroke-dasharray="31 452" stroke-dashoffset="-362" transform="rotate(-90)"/>
+          <circle r="72" stroke="#f472b6" stroke-width="26" stroke-dasharray="27 452" stroke-dashoffset="-395" transform="rotate(-90)"/>
+          <circle r="72" stroke="#2dd4bf" stroke-width="26" stroke-dasharray="22 452" stroke-dashoffset="-424" transform="rotate(-90)"/>
+          <circle r="72" stroke="#94a3b8" stroke-width="26" stroke-dasharray="16 452" stroke-dashoffset="-448" transform="rotate(-90)"/>
+          <text x="0" y="5" text-anchor="middle" fill="#f8fafc" font-size="14" font-family="var(--font-mono)">10 slices</text>
+        </g>
+        <g transform="translate(245,32)" font-size="11" fill="#9fb0c7" font-family="var(--font-sans)">
+          <text y="12">● Organic 21%</text><text y="30">● Direct 16%</text><text y="48">● Docs 13%</text>
+          <text y="66">● GitHub 11%</text><text y="84">● Newsletter 9%</text><text y="102">● Forum 8%</text>
+          <text y="120">● Partners 7%</text><text y="138">● YouTube 6%</text><text y="156">● Podcasts 5%</text>
+        </g>
+      </svg>`;
+
+    const goodSvg = `
+      <svg viewBox="0 0 360 220" fill="none">
+        <line x1="92" y1="12" x2="92" y2="206" stroke="#3b4c6b"/>
+        ${[
+          ['Organic Search', 21, 224], ['Direct', 16, 171], ['Docs & Guides', 13, 139],
+          ['GitHub', 11, 117], ['Newsletter', 9, 96], ['Forum', 8, 85],
+          ['Partners', 7, 74], ['YouTube', 6, 64], ['Podcasts', 5, 53], ['Events', 4, 42]
+        ].map(([name, pct, w], i) => `
+          <text x="84" y="${24 + i*19}" text-anchor="end" fill="#9fb0c7" font-size="10.5">${name}</text>
+          <rect x="92" y="${15 + i*19}" width="${w}" height="12" rx="3" fill="#60a5fa" fill-opacity="${(1 - i*0.065).toFixed(2)}"/>
+          <text x="${98 + w}" y="${24 + i*19}" fill="#f8fafc" font-size="10" font-family="var(--font-mono)">${pct}%</text>
+        `).join('')}
+      </svg>`;
+
+    function renderStage(side) {
+      stageCanvas.innerHTML = side === 'bad' ? badSvg : goodSvg;
+      compareCallout.className = side === 'bad' ? 'compare-callout' : 'compare-callout good';
+      compareCallout.innerHTML = side === 'bad'
+        ? '<strong>Why this breaks:</strong> Ten slices create nearly identical angles and tiny slivers. Readers have to bounce between the ring and legend just to rank channels.'
+        : '<strong>Why this works:</strong> Putting the exact same 10 channels on one zero baseline makes rank order and small 1–2% gaps immediately obvious.';
+    }
+    renderStage('bad');
+
+    // Font, Fill, Texture switchers
+    function bindSeg(id, attr) {
+      document.getElementById(id).addEventListener('click', (e) => {
+        const btn = e.target.closest('button');
+        if (!btn) return;
+        document.querySelectorAll('#' + id + ' button').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        brandRail.dataset[attr] = btn.dataset.val;
+      });
+    }
+    bindSeg('font-switch', 'font');
+    bindSeg('fill-switch', 'fill');
+    bindSeg('texture-switch', 'texture');
+
+    // Guidance A vs B switcher
+    document.getElementById('guidance-switch').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      document.querySelectorAll('#guidance-switch button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isA = btn.dataset.val === 'option-a';
+      document.getElementById('guidance-option-a').style.display = isA ? 'block' : 'none';
+      document.getElementById('guidance-option-b').style.display = isA ? 'none' : 'block';
+    });
+
+    // Option B inner tabs
+    document.getElementById('brief-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      document.querySelectorAll('#brief-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      ['rules', 'tradeoffs', 'mistakes'].forEach(id => {
+        document.getElementById('tab-' + id).style.display = btn.dataset.tab === id ? '' : 'none';
+      });
+    });
+
+    // Mode tabs (Bad vs Good vs Explore)
+    document.getElementById('mode-tabs').addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      document.querySelectorAll('#mode-tabs button').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+      const isCompare = btn.dataset.mode === 'compare';
+      compareToggle.style.display = isCompare ? 'grid' : 'none';
+      compareCallout.style.display = isCompare ? 'block' : 'none';
+      exploreControls.style.display = isCompare ? 'none' : 'flex';
+    });
+
+    // Bad / Good toggle
+    compareToggle.addEventListener('click', (e) => {
+      const btn = e.target.closest('button');
+      if (!btn) return;
+      const side = btn.dataset.side;
+      compareToggle.querySelectorAll('button').forEach(b => b.className = 'compare-btn');
+      btn.classList.add(side === 'bad' ? 'active-bad' : 'active-good');
+      renderStage(side);
+    });
+
+    // Hybrid Expand toggle
+    expandBtn.addEventListener('click', () => {
+      const expanded = backdrop.classList.toggle('expanded');
+      expandBtn.textContent = expanded ? '⤡ Restore' : '⤢ Expand';
+    });
+
+    function openDemo(which) {
+      backdrop.classList.add('open');
+      const isBar = which === 'bar';
+      document.getElementById('m-title').textContent = isBar ? 'Bar Chart' : 'Donut Chart';
+      document.getElementById('m-intent').textContent = isBar ? 'Compare categories' : 'Part of a whole';
+      const pill = document.getElementById('m-pill');
+      pill.className = isBar ? 'pill rec' : 'pill not';
+      pill.textContent = isBar ? 'Recommended' : 'Not recommended';
+      document.getElementById('m-summary').textContent = isBar
+        ? 'Horizontal bars encoded by length from a shared zero baseline—the most reliable way to compare discrete categories.'
+        : 'A circular ring divided into proportional arcs that show how a few positive parts add up to 100%, with center space for a headline total.';
+      const fit = document.getElementById('m-fit-callout');
+      fit.className = isBar ? 'fit-callout rec' : 'fit-callout';
+      document.getElementById('m-fit-eyebrow').textContent = isBar
+        ? 'Why it fits your current filters'
+        : 'Why it dropped under your current filters';
+      document.getElementById('m-fit-text').textContent = isBar
+        ? 'Handles 6–15 named categories cleanly along one zero baseline with no time axis required.'
+        : 'More than 5–6 slices turn a donut into unreadable slivers (Categories: Medium 6–15). Switch to a sorted horizontal bar chart or treemap.';
+      renderStage(isBar ? 'good' : 'bad');
+    }
+
+    document.getElementById('open-donut-btn').addEventListener('click', () => openDemo('donut'));
+    document.getElementById('jump-bar').addEventListener('click', () => openDemo('bar'));
+    document.querySelectorAll('.card').forEach(c => c.addEventListener('click', () => openDemo(c.dataset.open === 'bar-chart' ? 'bar' : 'donut')));
+    document.getElementById('close-btn').addEventListener('click', () => backdrop.classList.remove('open'));
+    backdrop.addEventListener('click', (e) => { if (e.target === backdrop) backdrop.classList.remove('open'); });
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') backdrop.classList.remove('open'); });
+  </script>
+</body>
+</html>
