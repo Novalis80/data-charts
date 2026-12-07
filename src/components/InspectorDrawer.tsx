@@ -31,6 +31,7 @@ import type {
   RecommendationStatus,
 } from '../domain/types';
 import { ChartMiniSvg } from './ChartMiniSvg';
+import { DataProfileInsights } from './DataProfileInsights';
 import {
   YourDataDropzone,
   YourDataToolbar,
@@ -64,9 +65,11 @@ interface ResolvedSemanticLink {
 
 interface InspectorDrawerProps {
   evaluation: ChartEvaluation | null;
+  availableCharts: ChartDefinition[];
   uploadedData: UploadedDatasetSession | null;
   onUploadData: (session: UploadedDatasetSession) => void;
   onClearData: () => void;
+  onApplyDataToGallery: () => void;
   onClose: () => void;
   onNavigateChart: (chartId: string) => void;
 }
@@ -76,9 +79,11 @@ const FOCUSABLE_SELECTOR =
 
 export function InspectorDrawer({
   evaluation,
+  availableCharts,
   uploadedData,
   onUploadData,
   onClearData,
+  onApplyDataToGallery,
   onClose,
   onNavigateChart,
 }: InspectorDrawerProps) {
@@ -842,26 +847,36 @@ export function InspectorDrawer({
             )}
           </div>
 
-          {/* RIGHT RAIL: Honest Fit/Drop Callout + Compact Tabbed Brief + Semantic Links */}
+          {/* RIGHT RAIL: Data Profile Insights (Your Data mode) or Honest Fit Callout + Tabbed Brief + Semantic Links */}
           <div className="px-5 pt-[18px] pb-7 min-[901px]:overflow-y-auto flex flex-col gap-4">
-            {/* Honest Fit / Drop Reason Callout (separate from evergreen summary) */}
-            <div
-              className={`rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
-            >
-              <span className="text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
-                {fitEyebrow}
-              </span>
-              <p className="m-0">{evaluation.primaryReason}</p>
-              {evaluation.warnings.length > 1 && (
-                <ul className="m-0 pl-4 list-disc text-[12px] opacity-90 flex flex-col gap-1">
-                  {evaluation.warnings.slice(1).map((warning) => (
-                    <li key={`${warning.trigger}-${warning.message}`}>
-                      {warning.message}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {activePreviewMode === 'data' && uploadedData ? (
+              <DataProfileInsights
+                profile={uploadedData.profile}
+                availableCharts={availableCharts}
+                activeChartId={chart.id}
+                onNavigateChart={onNavigateChart}
+                onApplyDataToGallery={onApplyDataToGallery}
+              />
+            ) : (
+              /* Honest Fit / Drop Reason Callout (separate from evergreen summary) */
+              <div
+                className={`rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
+              >
+                <span className="text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                  {fitEyebrow}
+                </span>
+                <p className="m-0">{evaluation.primaryReason}</p>
+                {evaluation.warnings.length > 1 && (
+                  <ul className="m-0 pl-4 list-disc text-[12px] opacity-90 flex flex-col gap-1">
+                    {evaluation.warnings.slice(1).map((warning) => (
+                      <li key={`${warning.trigger}-${warning.message}`}>
+                        {warning.message}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
 
             {/* Option B: Compact Tabbed Brief (Do & Don't | Strengths & Limits | Common Mistakes) */}
             <div>

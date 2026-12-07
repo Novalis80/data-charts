@@ -12,6 +12,14 @@ export type TimeRegularity = 'none' | 'regular' | 'irregular';
 
 export type AhaCheckSeverity = 'info' | 'warning';
 
+export type TraitBadgeTone = 'neutral' | 'caution' | 'warning';
+
+export interface TraitBadge {
+  id: string;
+  label: string;
+  tone: TraitBadgeTone;
+}
+
 export interface NumericColumnStats {
   min: number;
   max: number;
@@ -476,4 +484,84 @@ export function profileTable(table: ParsedTable): DatasetProfile {
     traits,
     ahaChecks: buildAhaChecks(columns),
   };
+}
+
+export function formatDatasetTraitBadges(profile: DatasetProfile): TraitBadge[] {
+  const { traits } = profile;
+  if (
+    !Number.isFinite(profile.rowCount) ||
+    profile.rowCount <= 0 ||
+    !Number.isFinite(profile.columnCount) ||
+    profile.columnCount <= 0
+  ) {
+    return [];
+  }
+
+  const badges: TraitBadge[] = [];
+
+  if (
+    Number.isFinite(traits.primaryCategoryCount) &&
+    traits.primaryCategoryCount > 0
+  ) {
+    const count = Math.trunc(traits.primaryCategoryCount);
+    badges.push({
+      id: 'categories',
+      label: `${count} ${count === 1 ? 'category' : 'categories'}`,
+      tone: traits.categoryBucket === 'many' ? 'caution' : 'neutral',
+    });
+  }
+
+  if (traits.timeAxis === 'regular') {
+    badges.push({
+      id: 'time-axis',
+      label: 'Regular dates',
+      tone: 'neutral',
+    });
+  } else if (traits.timeAxis === 'irregular') {
+    badges.push({
+      id: 'time-axis',
+      label: 'Irregular dates',
+      tone: 'caution',
+    });
+  } else {
+    badges.push({
+      id: 'time-axis',
+      label: 'No date column',
+      tone: 'neutral',
+    });
+  }
+
+  if (traits.numericColumnCount === 0) {
+    badges.push({
+      id: 'no-numeric',
+      label: 'No numeric columns',
+      tone: 'warning',
+    });
+  }
+
+  if (traits.hasNegativeValues) {
+    badges.push({
+      id: 'negative-values',
+      label: 'Negative values',
+      tone: 'warning',
+    });
+  }
+
+  if (traits.hasOutliers) {
+    badges.push({
+      id: 'extreme-outliers',
+      label: 'Extreme outliers',
+      tone: 'warning',
+    });
+  }
+
+  if (traits.hasMissingValues) {
+    badges.push({
+      id: 'missing-values',
+      label: 'Missing values',
+      tone: 'caution',
+    });
+  }
+
+  return badges;
 }

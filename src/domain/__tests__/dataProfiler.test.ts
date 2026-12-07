@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest';
+import { SAMPLE_UPLOAD_FILES } from '../../data/sampleUploadFiles';
 import {
   DataParseError,
   parseFlexibleDate,
   parseLocaleNumber,
   parseUploadedText,
 } from '../dataParser';
-import { profileTable } from '../dataProfiler';
+import {
+  formatDatasetTraitBadges,
+  profileTable,
+  type DatasetProfile,
+} from '../dataProfiler';
 
 describe('Data Parser (CSV & JSON)', () => {
   it('P3-01: parses European semicolon CSV with UTF-8 BOM, German decimals, DD.MM.YYYY dates, and duplicate headers', () => {
@@ -291,5 +296,115 @@ describe('Column Profiler & Aha-Checks', () => {
     expect(
       irregularProfile.ahaChecks.some((c) => c.id === 'time-duplicates-Date'),
     ).toBe(true);
+  });
+
+  it('U3-01: formats plain-English trait badges across built-in sample files and edge cases without stats jargon', () => {
+    const germanSample = SAMPLE_UPLOAD_FILES.find(
+      (f) => f.id === 'german-sales-csv',
+    )!;
+    const saasSample = SAMPLE_UPLOAD_FILES.find(
+      (f) => f.id === 'saas-metrics-csv',
+    )!;
+    const teamSample = SAMPLE_UPLOAD_FILES.find(
+      (f) => f.id === 'team-regions-json',
+    )!;
+
+    const germanBadges = formatDatasetTraitBadges(
+      profileTable(parseUploadedText(germanSample.content, germanSample.fileName)),
+    );
+    expect(germanBadges.map((b) => [b.label, b.tone])).toEqual([
+      ['6 categories', 'neutral'],
+      ['Regular dates', 'neutral'],
+    ]);
+
+    const saasBadges = formatDatasetTraitBadges(
+      profileTable(parseUploadedText(saasSample.content, saasSample.fileName)),
+    );
+    expect(saasBadges.map((b) => [b.label, b.tone])).toEqual([
+      ['2 categories', 'neutral'],
+      ['Irregular dates', 'caution'],
+      ['Negative values', 'warning'],
+      ['Extreme outliers', 'warning'],
+    ]);
+
+    const teamBadges = formatDatasetTraitBadges(
+      profileTable(parseUploadedText(teamSample.content, teamSample.fileName)),
+    );
+    expect(teamBadges.map((b) => [b.label, b.tone])).toEqual([
+      ['3 categories', 'neutral'],
+      ['No date column', 'neutral'],
+    ]);
+
+    // Many categories (>= 15) + missing values
+    const manyRows = Array.from(
+      { length: 16 },
+      (_, idx) => `Cat${idx + 1},${idx === 0 ? '' : (idx + 1) * 10}`,
+    );
+    const manyCsv = ['Category,Value', ...manyRows].join('\n');
+    const manyBadges = formatDatasetTraitBadges(
+      profileTable(parseUploadedText(manyCsv, 'many.csv')),
+    );
+    expect(
+      manyBadges.some((b) => b.label === '16 categories' && b.tone === 'caution'),
+    ).toBe(true);
+    expect(
+      manyBadges.some(
+        (b) => b.label === 'Missing values' && b.tone === 'caution',
+      ),
+    ).toBe(true);
+
+    // Text-only dataset warns about missing numeric columns
+    const textOnlyCsv = ['Name,Team', 'Alice,Design', 'Bob,Product'].join('\n');
+    const textOnlyBadges = formatDatasetTraitBadges(
+      profileTable(parseUploadedText(textOnlyCsv, 'people.csv')),
+    );
+    expect(
+      textOnlyBadges.some(
+        (b) => b.label === 'No numeric columns' && b.tone === 'warning',
+      ),
+    ).toBe(true);
+
+    // Empty dataset returns [] gracefully without NaN
+    const emptyProfile: DatasetProfile = {
+      fileName: 'empty.csv',
+      format: 'csv',
+      rowCount: 0,
+      columnCount: 0,
+      columns: [],
+      traits: {
+        rowCount: 0,
+        columnCount: 0,
+        numericColumnCount: 0,
+        stringColumnCount: 0,
+        dateColumnCount: 0,
+        primaryCategoryCount: 0,
+        categoryBucket: 'few',
+        timeAxis: 'none',
+        hasNegativeValues: false,
+        hasOutliers: false,
+        hasMissingValues: false,
+        hasTimeGaps: false,
+        hasDuplicateTimestamps: false,
+      },
+      ahaChecks: [],
+    };
+    expect(formatDatasetTraitBadges(emptyProfile)).toEqual([]);
+
+    // Zero statistics jargon across all generated badge labels
+    const combinedLabels = [
+      ...germanBadges,
+      ...saasBadges,
+      ...teamBadges,
+      ...manyBadges,
+      ...textOnlyBadges,
+    ]
+      .map((b) => b.label)
+      .join(' ')
+      .toLowerCase();
+    expect(combinedLabels).not.toContain('nan');
+    expect(combinedLabels).not.toContain('cardinality');
+    expect(combinedLabels).not.toContain('skewness');
+    expect(combinedLabels).not.toContain('kurtosis');
+    expect(combinedLabels).not.toContain('iqr');
   });
 });
