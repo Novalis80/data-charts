@@ -15,6 +15,7 @@ import {
   TooltipComponent,
   VisualMapComponent,
 } from 'echarts/components';
+import { UniversalTransition } from 'echarts/features';
 import { CanvasRenderer } from 'echarts/renderers';
 
 export const TACTILE_COBALT_THEME_NAME = 'tactile-cobalt';
@@ -27,6 +28,28 @@ export const TACTILE_COBALT_PALETTE = [
   '#FB7185',
   '#38BDF8',
 ] as const;
+
+const numericAxisTheme = {
+  axisLine: {
+    show: false,
+  },
+  axisTick: {
+    show: false,
+  },
+  axisLabel: {
+    color: '#9FB0C7',
+    fontFamily:
+      '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: 11,
+  },
+  splitLine: {
+    show: true,
+    lineStyle: {
+      color: '#1E293B',
+      type: 'dashed',
+    },
+  },
+};
 
 export const tactileCobaltTheme = {
   color: [...TACTILE_COBALT_PALETTE],
@@ -81,27 +104,8 @@ export const tactileCobaltTheme = {
       show: false,
     },
   },
-  valueAxis: {
-    axisLine: {
-      show: false,
-    },
-    axisTick: {
-      show: false,
-    },
-    axisLabel: {
-      color: '#9FB0C7',
-      fontFamily:
-        '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace',
-      fontSize: 11,
-    },
-    splitLine: {
-      show: true,
-      lineStyle: {
-        color: '#1E293B',
-        type: 'dashed',
-      },
-    },
-  },
+  valueAxis: numericAxisTheme,
+  logAxis: numericAxisTheme,
 };
 
 let initialized = false;
@@ -121,6 +125,7 @@ export function ensureEChartsInitialized(): typeof echarts {
       LegendComponent,
       VisualMapComponent,
       AriaComponent,
+      UniversalTransition,
       CanvasRenderer,
     ]);
     echarts.registerTheme(TACTILE_COBALT_THEME_NAME, tactileCobaltTheme);

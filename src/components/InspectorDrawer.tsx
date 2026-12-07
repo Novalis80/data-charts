@@ -1,10 +1,20 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { EChartCanvas } from '../charts/EChartCanvas';
-import { buildChartOption } from '../charts/optionBuilders';
+import {
+  buildChartOption,
+  buildComparisonOption,
+} from '../charts/optionBuilders';
+import { getComparisonScenario } from '../data/comparisonScenarios';
 import {
   getSampleDatasetForChart,
   hasInteractiveChart,
 } from '../data/sampleDatasets';
+import {
+  canUseLogScale,
+  getSupportedPreviewControls,
+  transformTabularDataset,
+  type SortOrder,
+} from '../domain/datasetTransforms';
 import { getChartById, getIntentLabel } from '../domain/knowledgeBase';
 import type {
   ChartDefinition,
@@ -56,6 +66,47 @@ export function InspectorDrawer({
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const isOpen = evaluation !== null;
+
+  const [previewMode, setPreviewMode] = useState<'explore' | 'compare'>(
+    'explore',
+  );
+  const [comparisonSide, setComparisonSide] = useState<'bad' | 'good'>('bad');
+  const [sortOrder, setSortOrder] = useState<SortOrder>('none');
+  const [topN, setTopN] = useState<number | null>(null);
+  const [logScale, setLogScale] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      : false,
+  );
+
+  const chartId = evaluation?.chart.id ?? null;
+  const [prevChartId, setPrevChartId] = useState<string | null>(chartId);
+
+  if (prevChartId !== chartId) {
+    setPrevChartId(chartId);
+    setPreviewMode('explore');
+    setComparisonSide('bad');
+    setSortOrder('none');
+    setTopN(null);
+    setLogScale(false);
+  }
+
+  useEffect(() => {
+    if (
+      typeof window === 'undefined' ||
+      typeof window.matchMedia !== 'function'
+    ) {
+      return undefined;
+    }
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    setReducedMotion(mediaQuery.matches);
+    const handleChange = (event: MediaQueryListEvent) => {
+      setReducedMotion(event.matches);
+    };
+    mediaQuery.addEventListener('change', handleChange);
+    return () => mediaQuery.removeEventListener('change', handleChange);
+  }, []);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -117,10 +168,63 @@ export function InspectorDrawer({
     [chart],
   );
 
+  const comparisonScenario = useMemo(
+    () => (chart ? getComparisonScenario(chart.id) : undefined),
+    [chart],
+  );
+
+  const supportedControls = useMemo(
+    () =>
+      chart
+        ? getSupportedPreviewControls(chart.id)
+        : { sort: false, topN: false, logScale: false },
+    [chart],
+  );
+
+  const transformedExploreDataset = useMemo(() => {
+    if (!sampleDataset) return undefined;
+    return transformTabularDataset(sampleDataset, {
+      sortOrder: supportedControls.sort ? sortOrder : 'none',
+      topN: supportedControls.topN ? topN : null,
+    });
+  }, [sampleDataset, supportedControls, sortOrder, topN]);
+
+  const logScaleAllowed = useMemo(
+    () =>
+      transformedExploreDataset
+        ? canUseLogScale(transformedExploreDataset)
+        : false,
+    [transformedExploreDataset],
+  );
+
+  const activePreviewMode: 'explore' | 'compare' =
+    previewMode === 'compare' && comparisonScenario ? 'compare' : 'explore';
+
   const chartOption = useMemo(() => {
-    if (!chart || !sampleDataset) return null;
-    return buildChartOption(chart.id, sampleDataset);
-  }, [chart, sampleDataset]);
+    if (!chart) return null;
+
+    if (activePreviewMode === 'compare' && comparisonScenario) {
+      return buildComparisonOption(comparisonScenario, comparisonSide, {
+        reducedMotion,
+      });
+    }
+
+    if (!transformedExploreDataset) return null;
+    return buildChartOption(chart.id, transformedExploreDataset, {
+      logScale: supportedControls.logScale && logScale && logScaleAllowed,
+      reducedMotion,
+    });
+  }, [
+    chart,
+    activePreviewMode,
+    comparisonScenario,
+    comparisonSide,
+    transformedExploreDataset,
+    supportedControls.logScale,
+    logScale,
+    logScaleAllowed,
+    reducedMotion,
+  ]);
 
   const semanticLinks = useMemo<ResolvedSemanticLink[]>(() => {
     if (!chart) return [];
@@ -226,22 +330,239 @@ export function InspectorDrawer({
         <div className="px-[22px] pt-5 pb-10 overflow-y-auto flex flex-col gap-[18px]">
           {/* Interactive ECharts Preview */}
           {chartOption && sampleDataset && (
-            <div className="flex flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <span className="text-[11.5px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)]">
-                  Interactive preview
-                </span>
-                <span className="text-[11.5px] text-[var(--text-muted)] truncate">
-                  {sampleDataset.title}
+            <div className="flex flex-col gap-2.5">
+              {/* Mode header: Explore vs. Bad vs. Good */}
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <div
+                  role="tablist"
+                  aria-label="Preview mode"
+                  className="inline-flex items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-0.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={activePreviewMode === 'explore'}
+                    onClick={() => setPreviewMode('explore')}
+                    className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
+                      activePreviewMode === 'explore'
+                        ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                        : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                    }`}
+                  >
+                    Explore
+                  </button>
+                  {comparisonScenario && (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activePreviewMode === 'compare'}
+                      onClick={() => setPreviewMode('compare')}
+                      className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
+                        activePreviewMode === 'compare'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                      }`}
+                    >
+                      Bad vs. Good
+                    </button>
+                  )}
+                </div>
+
+                <span className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[260px]">
+                  {activePreviewMode === 'compare' && comparisonScenario
+                    ? comparisonScenario.dataset.title
+                    : sampleDataset.title}
                 </span>
               </div>
+
+              {/* Bad vs. Good toggle strip */}
+              {activePreviewMode === 'compare' && comparisonScenario && (
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    aria-pressed={comparisonSide === 'bad'}
+                    onClick={() => setComparisonSide('bad')}
+                    className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
+                      comparisonSide === 'bad'
+                        ? 'bg-[var(--status-not-bg)] border-[var(--status-not-border)] text-[var(--status-not-text)]'
+                        : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                      Bad
+                    </span>
+                    <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
+                      {comparisonScenario.bad.label}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={comparisonSide === 'good'}
+                    onClick={() => setComparisonSide('good')}
+                    className={`rounded-[9px] border px-3 py-2 text-left transition-colors cursor-pointer ${
+                      comparisonSide === 'good'
+                        ? 'bg-[var(--status-rec-bg)] border-[var(--status-rec-border)] text-[var(--status-rec-text)]'
+                        : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
+                    }`}
+                  >
+                    <span className="block text-[10px] font-mono uppercase tracking-[0.06em] opacity-85">
+                      Good
+                    </span>
+                    <span className="block text-[12px] font-medium leading-[1.3] mt-0.5 truncate">
+                      {comparisonScenario.good.label}
+                    </span>
+                  </button>
+                </div>
+              )}
+
+              {/* Live ECharts Canvas (kept mounted per chart.id for universalTransition) */}
               <div className="h-[240px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3">
                 <EChartCanvas
                   key={chart.id}
                   option={chartOption}
-                  ariaLabel={`${chart.name} interactive preview: ${sampleDataset.title}`}
+                  ariaLabel={
+                    activePreviewMode === 'compare' && comparisonScenario
+                      ? `${chart.name} ${comparisonSide === 'bad' ? 'bad' : 'good'} example: ${comparisonScenario[comparisonSide].label}`
+                      : `${chart.name} interactive preview: ${sampleDataset.title}`
+                  }
                 />
               </div>
+
+              {/* Explore mode interactive data controls */}
+              {activePreviewMode === 'explore' &&
+                (supportedControls.sort ||
+                  supportedControls.topN ||
+                  supportedControls.logScale) && (
+                  <div className="rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-3 py-2 flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {supportedControls.sort && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                          Sort
+                        </span>
+                        <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                          {(
+                            [
+                              { value: 'none', label: 'Default' },
+                              { value: 'desc', label: 'High → Low' },
+                              { value: 'asc', label: 'Low → High' },
+                            ] as const
+                          ).map((item) => (
+                            <button
+                              key={item.value}
+                              type="button"
+                              aria-pressed={sortOrder === item.value}
+                              onClick={() => setSortOrder(item.value)}
+                              className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
+                                sortOrder === item.value
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                              }`}
+                            >
+                              {item.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {supportedControls.topN && (
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[11px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
+                          Show
+                        </span>
+                        <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
+                          <button
+                            type="button"
+                            aria-pressed={topN === null}
+                            onClick={() => setTopN(null)}
+                            className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
+                              topN === null
+                                ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
+                                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                            }`}
+                          >
+                            All
+                          </button>
+                          <button
+                            type="button"
+                            disabled={sampleDataset.rows.length <= 4}
+                            title={
+                              sampleDataset.rows.length <= 4
+                                ? 'Already 4 or fewer categories'
+                                : 'Keep top 4 categories and group the rest into Other'
+                            }
+                            aria-pressed={topN === 4}
+                            onClick={() => setTopN(4)}
+                            className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors ${
+                              sampleDataset.rows.length <= 4
+                                ? 'text-[var(--text-muted)] opacity-50 cursor-not-allowed'
+                                : topN === 4
+                                  ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
+                                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
+                            }`}
+                          >
+                            Top 4
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {supportedControls.logScale && (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={!logScaleAllowed}
+                          aria-pressed={logScale && logScaleAllowed}
+                          title={
+                            logScaleAllowed
+                              ? 'Toggle logarithmic value axis'
+                              : 'Log scale requires all values to be greater than zero'
+                          }
+                          onClick={() => setLogScale((prev) => !prev)}
+                          className={`px-2.5 py-1 rounded-[7px] border text-[11.5px] transition-colors ${
+                            !logScaleAllowed
+                              ? 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-muted)] opacity-55 cursor-not-allowed'
+                              : logScale
+                                ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
+                                : 'border-[var(--border-subtle)] bg-[var(--bg-canvas)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
+                          }`}
+                        >
+                          Log scale
+                        </button>
+                        {!logScaleAllowed && (
+                          <span className="text-[11px] text-[var(--text-muted)]">
+                            Needs all values &gt; 0
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+              {/* Bad vs. Good plain-English explanation callout */}
+              {activePreviewMode === 'compare' && comparisonScenario && (
+                <div
+                  className={`rounded-[10px] border px-3.5 py-2.5 text-[12.5px] leading-[1.45] flex flex-col gap-1 ${
+                    comparisonSide === 'bad'
+                      ? CALLOUT_STYLES['not-recommended']
+                      : CALLOUT_STYLES.recommended
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <strong className="font-semibold text-[12.5px]">
+                      {comparisonSide === 'bad'
+                        ? `Why this breaks: ${comparisonScenario.bad.label}`
+                        : `Why this works: ${comparisonScenario.good.label}`}
+                    </strong>
+                    <span className="text-[10.5px] font-mono opacity-80 whitespace-nowrap">
+                      Same dataset
+                    </span>
+                  </div>
+                  <p className="m-0 opacity-95">
+                    {comparisonScenario[comparisonSide].explanation}
+                  </p>
+                </div>
+              )}
             </div>
           )}
 

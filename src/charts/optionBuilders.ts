@@ -1,9 +1,67 @@
 import type { EChartsCoreOption } from 'echarts/core';
+import type { ComparisonScenario } from '../data/comparisonScenarios';
 import {
   getColumnByRole,
   requireColumnByRole,
   type TabularDataset,
 } from '../domain/dataset';
+import {
+  canUseLogScale,
+  transformTabularDataset,
+} from '../domain/datasetTransforms';
+
+export interface ChartBuildOverrides {
+  logScale?: boolean;
+  forceAxisMin?: number;
+  binCountOverride?: number;
+  rawMinMaxWhiskers?: boolean;
+  capVisualMapMax?: number;
+  spotlightSeriesCount?: number;
+  opaqueBlob?: boolean;
+  universalTransition?: {
+    enabled: boolean;
+    seriesGroupId: string;
+  };
+  reducedMotion?: boolean;
+}
+
+function getAnimationConfig(overrides?: ChartBuildOverrides): {
+  animationDuration: number;
+  animationDurationUpdate: number;
+} {
+  if (overrides?.reducedMotion) {
+    return {
+      animationDuration: 0,
+      animationDurationUpdate: 0,
+    };
+  }
+  return {
+    animationDuration: 360,
+    animationDurationUpdate: 520,
+  };
+}
+
+function applyUniversalTransition(
+  series: Array<Record<string, unknown>>,
+  overrides?: ChartBuildOverrides,
+): Array<Record<string, unknown>> {
+  const ut = overrides?.universalTransition;
+  if (!ut?.enabled) {
+    return series;
+  }
+
+  return series.map((item, index) => ({
+    ...item,
+    ...(series.length === 1 ? { id: ut.seriesGroupId } : {}),
+    seriesGroupId: ut.seriesGroupId,
+    dataGroupId: ut.seriesGroupId,
+    universalTransition: {
+      enabled: true,
+      divideShape: 'clone',
+      ...(index === 0 ? { seriesKey: ut.seriesGroupId } : {}),
+    },
+  }));
+}
 
 function toNumber(raw: string | number | null | undefined): number {
   if (typeof raw === 'number' && Number.isFinite(raw)) {
@@ -18,18 +76,37 @@ function toNumber(raw: string | number | null | undefined): number {
   return 0;
 }
 
-function buildBarChartOption(dataset: TabularDataset): EChartsCoreOption {
+function buildBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const categoryCol = requireColumnByRole(dataset, 'category');
   const valueCol = requireColumnByRole(dataset, 'value');
   const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
 
   const categories = dataset.rows.map((row) => String(row[categoryCol.key] ?? ''));
-  const values = dataset.rows.map((row) => toNumber(row[valueCol.key]));
-  const hasNegative = values.some((val) => val < 0);
+  const values = dataset.rows.map((row) => toFiniteNumber(row[valueCol.key]));
+  const hasNegative = values.some((val) => val !== null && val < 0);
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
+
+  const xAxis = useLog
+    ? {
+        type: 'log',
+        splitNumber: 4,
+      }
+    : {
+        type: 'value',
+        ...(overrides?.forceAxisMin !== undefined
+          ? { min: overrides.forceAxisMin }
+          : hasNegative
+            ? {}
+            : { min: 0 }),
+        splitNumber: 4,
+      };
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: 12,
       right: 24,
@@ -42,35 +119,38 @@ function buildBarChartOption(dataset: TabularDataset): EChartsCoreOption {
       axisPointer: { type: 'shadow' },
       valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
     },
-    xAxis: {
-      type: 'value',
-      ...(hasNegative ? {} : { min: 0 }),
-      splitNumber: 4,
-    },
+    xAxis,
     yAxis: {
       type: 'category',
       inverse: true,
       data: categories,
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'bar',
-        barMaxWidth: 18,
-        data: values,
-        itemStyle: {
-          borderRadius: [0, 4, 4, 0],
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barMaxWidth: 18,
+          data: values,
+          itemStyle: {
+            borderRadius: [0, 4, 4, 0],
+          },
         },
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
-function buildLineChartOption(dataset: TabularDataset): EChartsCoreOption {
+function buildLineChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const timeCol = requireColumnByRole(dataset, 'time');
   const valueCol = requireColumnByRole(dataset, 'value');
   const seriesCol = getColumnByRole(dataset, 'series');
   const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
 
   const timePoints: string[] = [];
   const seenTimes = new Set<string>();
@@ -101,15 +181,28 @@ function buildLineChartOption(dataset: TabularDataset): EChartsCoreOption {
         .set(t, rawVal === null || rawVal === undefined ? null : toNumber(rawVal));
     }
 
-    series = seriesNames.map((name) => {
+    const spotlightCount = overrides?.spotlightSeriesCount;
+    const useSpotlight =
+      spotlightCount !== undefined && seriesNames.length > spotlightCount;
+
+    series = seriesNames.map((name, index) => {
       const pointMap = bySeries.get(name)!;
+      const isMuted = useSpotlight && index >= spotlightCount;
       return {
         name,
         type: 'line',
         smooth: false,
-        showSymbol: true,
+        showSymbol: !isMuted,
         symbolSize: 6,
-        lineStyle: { width: 2.5 },
+        z: isMuted ? 1 : 3,
+        ...(isMuted
+          ? {
+              lineStyle: { width: 1.4, color: 'rgba(148, 163, 184, 0.28)' },
+              itemStyle: { color: 'rgba(148, 163, 184, 0.35)' },
+            }
+          : {
+              lineStyle: { width: 2.5 },
+            }),
         data: timePoints.map((t) => pointMap.get(t) ?? null),
       };
     });
@@ -139,7 +232,7 @@ function buildLineChartOption(dataset: TabularDataset): EChartsCoreOption {
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: series.length > 1 ? 34 : 16,
       right: 18,
@@ -152,6 +245,7 @@ function buildLineChartOption(dataset: TabularDataset): EChartsCoreOption {
         ? {
             top: 0,
             left: 0,
+            type: series.length > 4 ? 'scroll' : 'plain',
             icon: 'roundRect',
             itemWidth: 12,
             itemHeight: 3,
@@ -167,15 +261,21 @@ function buildLineChartOption(dataset: TabularDataset): EChartsCoreOption {
       data: timePoints,
     },
     yAxis: {
-      type: 'value',
+      type: useLog ? 'log' : 'value',
       scale: true,
+      ...(!useLog && overrides?.forceAxisMin !== undefined
+        ? { min: overrides.forceAxisMin }
+        : {}),
       splitNumber: 4,
     },
-    series,
+    series: applyUniversalTransition(series, overrides),
   };
 }
 
-function buildDonutChartOption(dataset: TabularDataset): EChartsCoreOption {
+function buildDonutChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const categoryCol = requireColumnByRole(dataset, 'category');
   const valueCol = requireColumnByRole(dataset, 'value');
   const tooltipFormatter =
@@ -190,13 +290,14 @@ function buildDonutChartOption(dataset: TabularDataset): EChartsCoreOption {
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     tooltip: {
       trigger: 'item',
       formatter: tooltipFormatter,
     },
     legend: {
       orient: 'vertical',
+      type: slices.length > 6 ? 'scroll' : 'plain',
       right: 6,
       top: 'middle',
       icon: 'circle',
@@ -204,30 +305,33 @@ function buildDonutChartOption(dataset: TabularDataset): EChartsCoreOption {
       itemHeight: 8,
       itemGap: 10,
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'pie',
-        radius: ['54%', '78%'],
-        center: ['34%', '50%'],
-        startAngle: 90,
-        clockwise: true,
-        avoidLabelOverlap: true,
-        itemStyle: {
-          borderColor: '#0F1626',
-          borderWidth: 2,
-          borderRadius: 4,
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'pie',
+          radius: ['54%', '78%'],
+          center: ['34%', '50%'],
+          startAngle: 90,
+          clockwise: true,
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderColor: '#0F1626',
+            borderWidth: 2,
+            borderRadius: 4,
+          },
+          label: {
+            show: false,
+          },
+          emphasis: {
+            scale: true,
+            scaleSize: 4,
+          },
+          data: slices,
         },
-        label: {
-          show: false,
-        },
-        emphasis: {
-          scale: true,
-          scaleSize: 4,
-        },
-        data: slices,
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
@@ -253,11 +357,15 @@ function formatNumber(value: number): string {
   return Number(value.toFixed(1)).toString();
 }
 
-function buildAreaChartOption(dataset: TabularDataset): EChartsCoreOption {
+function buildAreaChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const timeCol = requireColumnByRole(dataset, 'time');
   const valueCol = requireColumnByRole(dataset, 'value');
   const seriesCol = getColumnByRole(dataset, 'series');
   const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
 
   const timePoints: string[] = [];
   const seenTimes = new Set<string>();
@@ -301,7 +409,7 @@ function buildAreaChartOption(dataset: TabularDataset): EChartsCoreOption {
         showSymbol: true,
         symbolSize: 5,
         lineStyle: { width: 2.2 },
-        areaStyle: { opacity: 0.24 },
+        areaStyle: { opacity: overrides?.opaqueBlob ? 0.72 : 0.24 },
         data: timePoints.map((t) => pointMap.get(t) ?? null),
       };
     });
@@ -339,9 +447,25 @@ function buildAreaChartOption(dataset: TabularDataset): EChartsCoreOption {
     ];
   }
 
+  const yAxis = useLog
+    ? {
+        type: 'log',
+        scale: true,
+        splitNumber: 4,
+      }
+    : {
+        type: 'value',
+        ...(overrides?.forceAxisMin !== undefined
+          ? { min: overrides.forceAxisMin }
+          : hasNegative
+            ? {}
+            : { min: 0 }),
+        splitNumber: 4,
+      };
+
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: series.length > 1 ? 34 : 16,
       right: 18,
@@ -368,16 +492,15 @@ function buildAreaChartOption(dataset: TabularDataset): EChartsCoreOption {
       boundaryGap: false,
       data: timePoints,
     },
-    yAxis: {
-      type: 'value',
-      ...(hasNegative ? {} : { min: 0 }),
-      splitNumber: 4,
-    },
-    series,
+    yAxis,
+    series: applyUniversalTransition(series, overrides),
   };
 }
 
-function buildStackedBarChartOption(dataset: TabularDataset): EChartsCoreOption {
+function buildStackedBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const categoryCol = requireColumnByRole(dataset, 'category');
   const seriesCol = requireColumnByRole(dataset, 'series');
   const valueCol = requireColumnByRole(dataset, 'value');
@@ -423,7 +546,7 @@ function buildStackedBarChartOption(dataset: TabularDataset): EChartsCoreOption 
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: 34,
       right: 16,
@@ -453,11 +576,14 @@ function buildStackedBarChartOption(dataset: TabularDataset): EChartsCoreOption 
       ...(hasNegative ? {} : { min: 0 }),
       splitNumber: 4,
     },
-    series,
+    series: applyUniversalTransition(series, overrides),
   };
 }
 
-function buildTreemapOption(dataset: TabularDataset): EChartsCoreOption {
+function buildTreemapOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const categoryCol = requireColumnByRole(dataset, 'category');
   const valueCol = requireColumnByRole(dataset, 'value');
   const groupCol = getColumnByRole(dataset, 'group');
@@ -501,45 +627,49 @@ function buildTreemapOption(dataset: TabularDataset): EChartsCoreOption {
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     tooltip: {
       trigger: 'item',
       formatter: (params: { name?: string; value?: number }) =>
         `${params.name ?? ''}: <b>${formatNumber(Number(params.value ?? 0))}${unitSuffix}</b>`,
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'treemap',
-        roam: false,
-        nodeClick: false,
-        left: 2,
-        right: 2,
-        top: 2,
-        bottom: 2,
-        breadcrumb: { show: false },
-        label: {
-          show: true,
-          color: '#F8FAFC',
-          fontSize: 11,
-          formatter: '{b}',
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'treemap',
+          sort: null,
+          roam: false,
+          nodeClick: false,
+          left: 2,
+          right: 2,
+          top: 2,
+          bottom: 2,
+          breadcrumb: { show: false },
+          label: {
+            show: true,
+            color: '#F8FAFC',
+            fontSize: 11,
+            formatter: '{b}',
+          },
+          upperLabel: {
+            show: Boolean(groupCol),
+            height: 18,
+            color: '#F8FAFC',
+            fontSize: 10.5,
+            backgroundColor: 'rgba(15, 22, 38, 0.45)',
+          },
+          itemStyle: {
+            borderColor: '#0F1626',
+            borderWidth: 2,
+            gapWidth: 2,
+            borderRadius: 4,
+          },
+          data: treeData,
         },
-        upperLabel: {
-          show: Boolean(groupCol),
-          height: 18,
-          color: '#F8FAFC',
-          fontSize: 10.5,
-          backgroundColor: 'rgba(15, 22, 38, 0.45)',
-        },
-        itemStyle: {
-          borderColor: '#0F1626',
-          borderWidth: 2,
-          gapWidth: 2,
-          borderRadius: 4,
-        },
-        data: treeData,
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
@@ -550,7 +680,10 @@ interface HistogramBin {
   end: number;
 }
 
-function computeHistogramBins(values: number[]): HistogramBin[] {
+function computeHistogramBins(
+  values: number[],
+  binCountOverride?: number,
+): HistogramBin[] {
   if (values.length === 0) {
     return [];
   }
@@ -573,10 +706,12 @@ function computeHistogramBins(values: number[]): HistogramBin[] {
     ];
   }
 
-  const binCount = Math.max(
-    4,
-    Math.min(12, Math.ceil(Math.log2(values.length) + 1)),
-  );
+  const binCount =
+    binCountOverride !== undefined &&
+    Number.isFinite(binCountOverride) &&
+    binCountOverride >= 1
+      ? Math.max(1, Math.round(binCountOverride))
+      : Math.max(4, Math.min(12, Math.ceil(Math.log2(values.length) + 1)));
   const binWidth = (max - min) / binCount;
   const counts = new Array<number>(binCount).fill(0);
 
@@ -598,7 +733,10 @@ function computeHistogramBins(values: number[]): HistogramBin[] {
   });
 }
 
-function buildHistogramOption(dataset: TabularDataset): EChartsCoreOption {
+function buildHistogramOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const valueCol = requireColumnByRole(dataset, 'value');
   const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
 
@@ -610,11 +748,11 @@ function buildHistogramOption(dataset: TabularDataset): EChartsCoreOption {
     }
   }
 
-  const bins = computeHistogramBins(numericValues);
+  const bins = computeHistogramBins(numericValues, overrides?.binCountOverride);
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: 16,
       right: 16,
@@ -648,20 +786,23 @@ function buildHistogramOption(dataset: TabularDataset): EChartsCoreOption {
       minInterval: 1,
       splitNumber: 4,
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'bar',
-        barCategoryGap: '2%',
-        data: bins.map((bin) => bin.count),
-        itemStyle: {
-          color: '#60A5FA',
-          borderColor: '#0F1626',
-          borderWidth: 1,
-          borderRadius: [3, 3, 0, 0],
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barCategoryGap: '2%',
+          data: bins.map((bin) => bin.count),
+          itemStyle: {
+            color: '#60A5FA',
+            borderColor: '#0F1626',
+            borderWidth: 1,
+            borderRadius: [3, 3, 0, 0],
+          },
         },
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
@@ -682,7 +823,10 @@ interface TukeyBoxStats {
   outliers: number[];
 }
 
-function computeTukeyBoxStats(values: number[]): TukeyBoxStats | null {
+function computeTukeyBoxStats(
+  values: number[],
+  rawMinMaxWhiskers = false,
+): TukeyBoxStats | null {
   if (values.length === 0) {
     return null;
   }
@@ -691,6 +835,14 @@ function computeTukeyBoxStats(values: number[]): TukeyBoxStats | null {
   const q1 = quantile(sorted, 0.25);
   const median = quantile(sorted, 0.5);
   const q3 = quantile(sorted, 0.75);
+
+  if (rawMinMaxWhiskers) {
+    return {
+      fiveNumber: [sorted[0], q1, median, q3, sorted[sorted.length - 1]],
+      outliers: [],
+    };
+  }
+
   const iqr = q3 - q1;
   const lowerFence = q1 - 1.5 * iqr;
   const upperFence = q3 + 1.5 * iqr;
@@ -716,7 +868,10 @@ function computeTukeyBoxStats(values: number[]): TukeyBoxStats | null {
   };
 }
 
-function buildBoxPlotOption(dataset: TabularDataset): EChartsCoreOption {
+function buildBoxPlotOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const categoryCol = requireColumnByRole(dataset, 'category');
   const valueCol = requireColumnByRole(dataset, 'value');
   const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
@@ -741,7 +896,10 @@ function buildBoxPlotOption(dataset: TabularDataset): EChartsCoreOption {
   const outlierPoints: Array<[number, number]> = [];
 
   for (const category of categoryOrder) {
-    const stats = computeTukeyBoxStats(grouped.get(category)!);
+    const stats = computeTukeyBoxStats(
+      grouped.get(category)!,
+      overrides?.rawMinMaxWhiskers,
+    );
     if (!stats) continue;
     const categoryIndex = categories.length;
     categories.push(category);
@@ -753,7 +911,7 @@ function buildBoxPlotOption(dataset: TabularDataset): EChartsCoreOption {
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: 16,
       right: 16,
@@ -797,37 +955,44 @@ function buildBoxPlotOption(dataset: TabularDataset): EChartsCoreOption {
       scale: true,
       splitNumber: 4,
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'boxplot',
-        boxWidth: [16, 36],
-        itemStyle: {
-          color: 'rgba(96, 165, 250, 0.22)',
-          borderColor: '#60A5FA',
-          borderWidth: 1.6,
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'boxplot',
+          boxWidth: [16, 36],
+          itemStyle: {
+            color: 'rgba(96, 165, 250, 0.22)',
+            borderColor: '#60A5FA',
+            borderWidth: 1.6,
+          },
+          data: boxData,
         },
-        data: boxData,
-      },
-      {
-        name: 'Outliers',
-        type: 'scatter',
-        symbolSize: 7,
-        itemStyle: {
-          color: '#FBBF24',
+        {
+          name: 'Outliers',
+          type: 'scatter',
+          symbolSize: 7,
+          itemStyle: {
+            color: '#FBBF24',
+          },
+          data: outlierPoints,
         },
-        data: outlierPoints,
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
-function buildScatterplotOption(dataset: TabularDataset): EChartsCoreOption {
+function buildScatterplotOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const xCol = requireColumnByRole(dataset, 'numeric-x');
   const yCol = requireColumnByRole(dataset, 'numeric-y');
   const groupCol = getColumnByRole(dataset, 'group');
   const xUnit = xCol.unit ? ` ${xCol.unit}` : '';
   const yUnit = yCol.unit ? ` ${yCol.unit}` : '';
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
 
   let series: Array<Record<string, unknown>>;
 
@@ -877,7 +1042,7 @@ function buildScatterplotOption(dataset: TabularDataset): EChartsCoreOption {
 
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: series.length > 1 ? 34 : 16,
       right: 18,
@@ -911,15 +1076,18 @@ function buildScatterplotOption(dataset: TabularDataset): EChartsCoreOption {
       splitNumber: 4,
     },
     yAxis: {
-      type: 'value',
+      type: useLog ? 'log' : 'value',
       scale: true,
       splitNumber: 4,
     },
-    series,
+    series: applyUniversalTransition(series, overrides),
   };
 }
 
-function buildHeatmapOption(dataset: TabularDataset): EChartsCoreOption {
+function buildHeatmapOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
   const xCol = requireColumnByRole(dataset, 'category-x');
   const yCol = requireColumnByRole(dataset, 'category-y');
   const valueCol = requireColumnByRole(dataset, 'value');
@@ -962,9 +1130,20 @@ function buildHeatmapOption(dataset: TabularDataset): EChartsCoreOption {
     maxVal = minVal + 1;
   }
 
+  let effectiveMax = maxVal;
+  if (
+    overrides?.capVisualMapMax !== undefined &&
+    Number.isFinite(overrides.capVisualMapMax)
+  ) {
+    effectiveMax = Math.min(maxVal, overrides.capVisualMapMax);
+    if (effectiveMax <= minVal) {
+      effectiveMax = minVal + 1;
+    }
+  }
+
   return {
     aria: { enabled: true },
-    animationDuration: 360,
+    ...getAnimationConfig(overrides),
     grid: {
       top: 10,
       right: 16,
@@ -992,7 +1171,7 @@ function buildHeatmapOption(dataset: TabularDataset): EChartsCoreOption {
     },
     visualMap: {
       min: minVal,
-      max: maxVal,
+      max: effectiveMax,
       orient: 'horizontal',
       left: 'center',
       bottom: 0,
@@ -1006,28 +1185,34 @@ function buildHeatmapOption(dataset: TabularDataset): EChartsCoreOption {
         color: ['#152544', '#1E3A6E', '#2563EB', '#60A5FA', '#93C5FD'],
       },
     },
-    series: [
-      {
-        name: valueCol.label,
-        type: 'heatmap',
-        data: cells,
-        itemStyle: {
-          borderColor: '#0F1626',
-          borderWidth: 2,
-          borderRadius: 4,
-        },
-        emphasis: {
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'heatmap',
+          data: cells,
           itemStyle: {
-            borderColor: '#F8FAFC',
-            borderWidth: 1.5,
+            borderColor: '#0F1626',
+            borderWidth: 2,
+            borderRadius: 4,
+          },
+          emphasis: {
+            itemStyle: {
+              borderColor: '#F8FAFC',
+              borderWidth: 1.5,
+            },
           },
         },
-      },
-    ],
+      ],
+      overrides,
+    ),
   };
 }
 
-type OptionBuilder = (dataset: TabularDataset) => EChartsCoreOption;
+type OptionBuilder = (
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+) => EChartsCoreOption;
 
 const OPTION_BUILDERS: Record<string, OptionBuilder> = {
   'bar-chart': buildBarChartOption,
@@ -1045,6 +1230,7 @@ const OPTION_BUILDERS: Record<string, OptionBuilder> = {
 export function buildChartOption(
   chartId: string,
   dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
 ): EChartsCoreOption {
   const builder = Object.hasOwn(OPTION_BUILDERS, chartId)
     ? OPTION_BUILDERS[chartId]
@@ -1054,5 +1240,25 @@ export function buildChartOption(
       `No ECharts option builder registered for chart "${chartId}".`,
     );
   }
-  return builder(dataset);
+  return builder(dataset, overrides);
+}
+
+export function buildComparisonOption(
+  scenario: ComparisonScenario,
+  variant: 'bad' | 'good',
+  options?: { reducedMotion?: boolean },
+): EChartsCoreOption {
+  const spec = scenario[variant];
+  const dataset = spec.transform
+    ? transformTabularDataset(scenario.dataset, spec.transform)
+    : scenario.dataset;
+
+  return buildChartOption(spec.chartId, dataset, {
+    ...spec.overrides,
+    universalTransition: {
+      enabled: true,
+      seriesGroupId: scenario.id,
+    },
+    reducedMotion: options?.reducedMotion,
+  });
 }

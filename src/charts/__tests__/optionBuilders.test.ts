@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getComparisonScenario } from '../../data/comparisonScenarios';
 import {
   AREA_CHART_DATASET,
   BAR_CHART_DATASET,
@@ -15,7 +16,8 @@ import {
 } from '../../data/sampleDatasets';
 import type { TabularDataset } from '../../domain/dataset';
 import { getPhase1CoreCharts } from '../../domain/knowledgeBase';
-import { buildChartOption } from '../optionBuilders';
+import { buildChartOption, buildComparisonOption } from '../optionBuilders';
+import { tactileCobaltTheme } from '../tactileCobaltTheme';
 
 describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => {
   it('builds a horizontal bar chart option from BAR_CHART_DATASET', () => {
@@ -435,5 +437,187 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
       [0, 0, 20],
       [0, 1, 40],
     ]);
+  });
+
+  it('P2-04: ignores logScale: true when dataset contains zero or negative values, and applies log axis when positive', () => {
+    const positiveBar = buildChartOption('bar-chart', BAR_CHART_DATASET, {
+      logScale: true,
+    }) as Record<string, unknown>;
+    expect((positiveBar.xAxis as { type: string; min?: number }).type).toBe(
+      'log',
+    );
+    expect(
+      (positiveBar.xAxis as { type: string; min?: number }).min,
+    ).toBeUndefined();
+
+    const zeroBarDataset: TabularDataset = {
+      id: 'zero-bar',
+      title: 'Contains zero',
+      description: 'Unsafe for log axis.',
+      columns: [
+        { key: 'cat', label: 'Category', role: 'category', type: 'string' },
+        { key: 'val', label: 'Value', role: 'value', type: 'number' },
+      ],
+      rows: [
+        { cat: 'A', val: 10 },
+        { cat: 'B', val: 0 },
+      ],
+    };
+
+    const guardedBar = buildChartOption('bar-chart', zeroBarDataset, {
+      logScale: true,
+    }) as Record<string, unknown>;
+    expect((guardedBar.xAxis as { type: string }).type).toBe('value');
+
+    const positiveScatter = buildChartOption(
+      'scatterplot',
+      SCATTERPLOT_DATASET,
+      { logScale: true },
+    ) as Record<string, unknown>;
+    expect((positiveScatter.yAxis as { type: string }).type).toBe('log');
+  });
+
+  it('P2-05: provides valid Bad vs. Good scenarios for all 10 Phase 1 core charts and guards prototype keys', () => {
+    const coreCharts = getPhase1CoreCharts();
+    expect(coreCharts).toHaveLength(10);
+
+    for (const chart of coreCharts) {
+      const scenario = getComparisonScenario(chart.id);
+      expect(scenario).toBeDefined();
+      expect(scenario!.dataset.rows.length).toBeGreaterThan(0);
+      expect(scenario!.bad.label.length).toBeGreaterThan(0);
+      expect(scenario!.bad.explanation.length).toBeGreaterThan(0);
+      expect(scenario!.good.label.length).toBeGreaterThan(0);
+      expect(scenario!.good.explanation.length).toBeGreaterThan(0);
+
+      const badOpt = buildComparisonOption(scenario!, 'bad') as Record<
+        string,
+        unknown
+      >;
+      const goodOpt = buildComparisonOption(scenario!, 'good') as Record<
+        string,
+        unknown
+      >;
+      expect(badOpt.aria).toEqual({ enabled: true });
+      expect(goodOpt.aria).toEqual({ enabled: true });
+    }
+
+    expect(getComparisonScenario('toString')).toBeUndefined();
+    expect(getComparisonScenario('unknown-chart')).toBeUndefined();
+  });
+
+  it('P2-06: configures universalTransition morphing on donut -> bar and honors reducedMotion', () => {
+    const donutScenario = getComparisonScenario('donut-chart')!;
+    const badOpt = buildComparisonOption(donutScenario, 'bad') as Record<
+      string,
+      unknown
+    >;
+    const goodOpt = buildComparisonOption(donutScenario, 'good') as Record<
+      string,
+      unknown
+    >;
+
+    const badSeries = badOpt.series as Array<{
+      type: string;
+      seriesGroupId?: string;
+      universalTransition?: { enabled: boolean };
+      data: unknown[];
+    }>;
+    const goodSeries = goodOpt.series as Array<{
+      type: string;
+      seriesGroupId?: string;
+      universalTransition?: { enabled: boolean };
+      data: unknown[];
+    }>;
+
+    expect(badOpt.aria).toEqual({ enabled: true });
+    expect(goodOpt.aria).toEqual({ enabled: true });
+    expect(badSeries[0].type).toBe('pie');
+    expect(badSeries[0].data).toHaveLength(10);
+    expect(goodSeries[0].type).toBe('bar');
+    expect(goodSeries[0].data).toHaveLength(10);
+    expect(badSeries[0].universalTransition?.enabled).toBe(true);
+    expect(goodSeries[0].universalTransition?.enabled).toBe(true);
+    expect(badSeries[0].seriesGroupId).toBe(donutScenario.id);
+    expect(goodSeries[0].seriesGroupId).toBe(donutScenario.id);
+
+    const reducedOpt = buildComparisonOption(donutScenario, 'good', {
+      reducedMotion: true,
+    }) as Record<string, unknown>;
+    expect(reducedOpt.animationDuration).toBe(0);
+    expect(reducedOpt.animationDurationUpdate).toBe(0);
+  });
+
+  it('P2-07: builds truncated vs. zero-baseline bar comparison without mutating scenario dataset', () => {
+    const barScenario = getComparisonScenario('bar-chart')!;
+    const originalSnapshot = JSON.stringify(barScenario.dataset);
+
+    const badOpt = buildComparisonOption(barScenario, 'bad') as Record<
+      string,
+      unknown
+    >;
+    const goodOpt = buildComparisonOption(barScenario, 'good') as Record<
+      string,
+      unknown
+    >;
+
+    expect((badOpt.xAxis as { min: number }).min).toBeGreaterThan(0);
+    expect((goodOpt.xAxis as { min: number }).min).toBe(0);
+    expect(JSON.stringify(barScenario.dataset)).toBe(originalSnapshot);
+  });
+
+  it('P2-08: builds uncapped vs. capped visualMap scale for heatmap spike comparison', () => {
+    const heatmapScenario = getComparisonScenario('heatmap')!;
+    const badOpt = buildComparisonOption(heatmapScenario, 'bad') as Record<
+      string,
+      unknown
+    >;
+    const goodOpt = buildComparisonOption(heatmapScenario, 'good') as Record<
+      string,
+      unknown
+    >;
+
+    const badMap = badOpt.visualMap as { max: number };
+    const goodMap = goodOpt.visualMap as { max: number };
+
+    expect(badMap.max).toBe(240);
+    expect(goodMap.max).toBeLessThan(badMap.max);
+    expect(goodMap.max).toBe(55);
+  });
+
+  it('preserves input order in treemap (sort: null), preserves null bar values on log axis, and styles logAxis in theme', () => {
+    const treemapOpt = buildChartOption('treemap', TREEMAP_DATASET) as Record<
+      string,
+      unknown
+    >;
+    const treemapSeries = treemapOpt.series as Array<{ sort?: unknown }>;
+    expect(treemapSeries[0].sort).toBeNull();
+
+    const nullableBarDataset: TabularDataset = {
+      id: 'nullable-log-bar',
+      title: 'Nullable positive bar',
+      description: 'Contains null alongside positive values.',
+      columns: [
+        { key: 'cat', label: 'Category', role: 'category', type: 'string' },
+        { key: 'val', label: 'Value', role: 'value', type: 'number' },
+      ],
+      rows: [
+        { cat: 'A', val: 10 },
+        { cat: 'B', val: null },
+        { cat: 'C', val: 100 },
+      ],
+    };
+
+    const logBarOpt = buildChartOption('bar-chart', nullableBarDataset, {
+      logScale: true,
+    }) as Record<string, unknown>;
+    expect((logBarOpt.xAxis as { type: string }).type).toBe('log');
+    const barSeries = logBarOpt.series as Array<{
+      data: Array<number | null>;
+    }>;
+    expect(barSeries[0].data).toEqual([10, null, 100]);
+
+    expect(tactileCobaltTheme.logAxis).toBeDefined();
+    expect(tactileCobaltTheme.logAxis).toEqual(tactileCobaltTheme.valueAxis);
   });
 });
