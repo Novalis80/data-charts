@@ -26,15 +26,28 @@ const DEFAULT_PREVIEW_CONTROLS: SupportedPreviewControls = {
 
 const SUPPORTED_CONTROLS_BY_CHART: Record<string, SupportedPreviewControls> = {
   'bar-chart': { sort: true, topN: true, logScale: true },
+  'column-chart': { sort: true, topN: true, logScale: true },
+  'grouped-bar-chart': { sort: true, topN: false, logScale: false },
+  'bullet-chart': { sort: true, topN: false, logScale: false },
+  'radar-chart': { sort: false, topN: false, logScale: false },
+  'ordered-bar-chart': { sort: true, topN: true, logScale: true },
+  'dot-plot': { sort: true, topN: false, logScale: false },
   'donut-chart': { sort: true, topN: true, logScale: false },
+  'pie-chart': { sort: true, topN: true, logScale: false },
   treemap: { sort: true, topN: true, logScale: false },
   'stacked-bar-chart': { sort: true, topN: false, logScale: false },
   'line-chart': { sort: false, topN: false, logScale: true },
   'area-chart': { sort: false, topN: false, logScale: true },
+  'stacked-area-chart': { sort: false, topN: false, logScale: false },
   scatterplot: { sort: false, topN: false, logScale: true },
+  'bubble-chart': { sort: false, topN: false, logScale: true },
   histogram: { sort: false, topN: false, logScale: false },
   'box-plot': { sort: false, topN: false, logScale: false },
   heatmap: { sort: false, topN: false, logScale: false },
+  'diverging-bar-chart': { sort: true, topN: false, logScale: false },
+  'diverging-stacked-bar-chart': { sort: false, topN: false, logScale: false },
+  'waterfall-chart': { sort: false, topN: false, logScale: false },
+  'funnel-chart': { sort: false, topN: false, logScale: false },
 };
 
 function toFiniteNumber(raw: DatasetCellValue | undefined): number | null {

@@ -372,6 +372,334 @@ const HEATMAP_COMPARISON_DATASET: TabularDataset = {
   ],
 };
 
+const COLUMN_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-column-long-labels',
+  title: 'Support tickets across 12 product areas',
+  description:
+    'Twelve long category names that collide on a horizontal axis in vertical columns, but read effortlessly as horizontal bars.',
+  columns: [
+    { key: 'area', label: 'Product Area', role: 'category', type: 'string' },
+    { key: 'tickets', label: 'Tickets', role: 'value', type: 'number', unit: 'tickets' },
+  ],
+  rows: [
+    { area: 'Billing & Invoices', tickets: 164 },
+    { area: 'SSO & Permissions', tickets: 142 },
+    { area: 'CSV Data Import', tickets: 128 },
+    { area: 'Workspace Roles', tickets: 112 },
+    { area: 'Webhook Retries', tickets: 96 },
+    { area: 'Mobile Offline Sync', tickets: 84 },
+    { area: 'Audit Log Export', tickets: 73 },
+    { area: 'Custom Branding', tickets: 65 },
+    { area: 'API Rate Limits', tickets: 58 },
+    { area: 'Slack Notifications', tickets: 49 },
+    { area: 'Saved Dashboards', tickets: 41 },
+    { area: 'Email Digests', tickets: 32 },
+  ],
+};
+
+const GROUPED_BAR_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-grouped-bar-truncated',
+  title: 'Quarterly feature adoption by plan (%)',
+  description:
+    'Close adoption percentages across plans where truncating the axis exaggerates modest differences.',
+  columns: [
+    { key: 'quarter', label: 'Quarter', role: 'category', type: 'string' },
+    { key: 'plan', label: 'Plan', role: 'series', type: 'string' },
+    { key: 'adoption', label: 'Adoption', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { quarter: 'Q1', plan: 'Starter', adoption: 72 },
+    { quarter: 'Q1', plan: 'Growth', adoption: 78 },
+    { quarter: 'Q1', plan: 'Enterprise', adoption: 82 },
+    { quarter: 'Q2', plan: 'Starter', adoption: 74 },
+    { quarter: 'Q2', plan: 'Growth', adoption: 80 },
+    { quarter: 'Q2', plan: 'Enterprise', adoption: 85 },
+    { quarter: 'Q3', plan: 'Starter', adoption: 76 },
+    { quarter: 'Q3', plan: 'Growth', adoption: 83 },
+    { quarter: 'Q3', plan: 'Enterprise', adoption: 87 },
+    { quarter: 'Q4', plan: 'Starter', adoption: 79 },
+    { quarter: 'Q4', plan: 'Growth', adoption: 85 },
+    { quarter: 'Q4', plan: 'Enterprise', adoption: 90 },
+  ],
+};
+
+const BULLET_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-bullet-target-context',
+  title: 'Q4 team KPIs with attainment targets (%)',
+  description:
+    'Without target markers, a 74% score looks decent—adding bullet targets reveals which KPIs actually missed goal.',
+  columns: [
+    { key: 'kpi', label: 'KPI', role: 'category', type: 'string' },
+    { key: 'actual', label: 'Actual', role: 'value', type: 'number', unit: '%' },
+    { key: 'target', label: 'Target', role: 'target', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { kpi: 'Trial Activation', actual: 86, target: 80 },
+    { kpi: '30-Day Retention', actual: 74, target: 84 },
+    { kpi: 'Self-Serve Revenue', actual: 94, target: 90 },
+    { kpi: 'Support SLA Met', actual: 88, target: 95 },
+    { kpi: 'Feature Adoption', actual: 69, target: 75 },
+  ],
+};
+
+const RADAR_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-radar-spiderweb',
+  title: 'Component quality audit across 5 teams (0–100)',
+  description:
+    'Five overlapping polygons turn into an unreadable spiderweb unless you spotlight 2 focal profiles.',
+  columns: [
+    { key: 'metric', label: 'Metric', role: 'category', type: 'string' },
+    { key: 'team', label: 'Team', role: 'series', type: 'string' },
+    { key: 'score', label: 'Score', role: 'value', type: 'number', unit: 'pts' },
+  ],
+  rows: [
+    { metric: 'Accessibility', team: 'Core UI', score: 94 },
+    { metric: 'Performance', team: 'Core UI', score: 90 },
+    { metric: 'Consistency', team: 'Core UI', score: 92 },
+    { metric: 'Docs', team: 'Core UI', score: 86 },
+    { metric: 'Tests', team: 'Core UI', score: 89 },
+    { metric: 'Mobile', team: 'Core UI', score: 85 },
+    { metric: 'Accessibility', team: 'Legacy App', score: 54 },
+    { metric: 'Performance', team: 'Legacy App', score: 66 },
+    { metric: 'Consistency', team: 'Legacy App', score: 48 },
+    { metric: 'Docs', team: 'Legacy App', score: 44 },
+    { metric: 'Tests', team: 'Legacy App', score: 52 },
+    { metric: 'Mobile', team: 'Legacy App', score: 58 },
+    { metric: 'Accessibility', team: 'Billing', score: 74 },
+    { metric: 'Performance', team: 'Billing', score: 78 },
+    { metric: 'Consistency', team: 'Billing', score: 72 },
+    { metric: 'Docs', team: 'Billing', score: 65 },
+    { metric: 'Tests', team: 'Billing', score: 80 },
+    { metric: 'Mobile', team: 'Billing', score: 70 },
+    { metric: 'Accessibility', team: 'Analytics', score: 68 },
+    { metric: 'Performance', team: 'Analytics', score: 72 },
+    { metric: 'Consistency', team: 'Analytics', score: 76 },
+    { metric: 'Docs', team: 'Analytics', score: 70 },
+    { metric: 'Tests', team: 'Analytics', score: 64 },
+    { metric: 'Mobile', team: 'Analytics', score: 62 },
+    { metric: 'Accessibility', team: 'Growth', score: 80 },
+    { metric: 'Performance', team: 'Growth', score: 82 },
+    { metric: 'Consistency', team: 'Growth', score: 70 },
+    { metric: 'Docs', team: 'Growth', score: 62 },
+    { metric: 'Tests', team: 'Growth', score: 71 },
+    { metric: 'Mobile', team: 'Growth', score: 79 },
+  ],
+};
+
+const ORDERED_BAR_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-ordered-bar-alphabetical',
+  title: 'Top feature requests by customer votes',
+  description:
+    'Alphabetical order hides which requests lead demand, while sorting descending makes rank position effortless.',
+  columns: [
+    { key: 'feature', label: 'Feature', role: 'category', type: 'string' },
+    { key: 'votes', label: 'Votes', role: 'value', type: 'number', unit: 'votes' },
+  ],
+  rows: [
+    { feature: 'Audit Log Export', votes: 158 },
+    { feature: 'CSV / JSON Profiler', votes: 342 },
+    { feature: 'Custom Color Tokens', votes: 92 },
+    { feature: 'Keyboard Shortcuts', votes: 278 },
+    { feature: 'Role-Based Views', votes: 126 },
+    { feature: 'Saved Filter Presets', votes: 231 },
+    { feature: 'Slack Digest Alerts', votes: 194 },
+  ],
+};
+
+const DOT_PLOT_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-dot-plot-narrow-range',
+  title: 'Reliability score by microservice (out of 100)',
+  description:
+    'Scores tightly clustered between 86 and 97—truncating bars distorts bar lengths, whereas a dot plot honestly encodes position.',
+  columns: [
+    { key: 'service', label: 'Service', role: 'category', type: 'string' },
+    { key: 'score', label: 'Reliability', role: 'value', type: 'number', unit: 'pts' },
+  ],
+  rows: [
+    { service: 'Auth Gateway', score: 97 },
+    { service: 'Search Index', score: 95 },
+    { service: 'Chart Engine', score: 93 },
+    { service: 'Billing Sync', score: 91 },
+    { service: 'Notification Queue', score: 89 },
+    { service: 'Webhook Worker', score: 87 },
+    { service: 'Export Pipeline', score: 86 },
+  ],
+};
+
+const STACKED_AREA_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-stacked-area-wobbly-middle',
+  title: 'Monthly active projects across 4 product lines',
+  description:
+    'Fluctuating stacked layers wobble the baseline of upper series, making individual trends hard to read until unstacked as lines.',
+  columns: [
+    { key: 'month', label: 'Month', role: 'time', type: 'date' },
+    { key: 'product', label: 'Product Line', role: 'series', type: 'string' },
+    { key: 'projects', label: 'Projects', role: 'value', type: 'number', unit: 'projects' },
+  ],
+  rows: [
+    { month: 'Jul', product: 'Core Docs', projects: 210 },
+    { month: 'Aug', product: 'Core Docs', projects: 320 },
+    { month: 'Sep', product: 'Core Docs', projects: 190 },
+    { month: 'Oct', product: 'Core Docs', projects: 340 },
+    { month: 'Nov', product: 'Core Docs', projects: 230 },
+    { month: 'Dec', product: 'Core Docs', projects: 360 },
+    { month: 'Jul', product: 'Boards', projects: 160 },
+    { month: 'Aug', product: 'Boards', projects: 165 },
+    { month: 'Sep', product: 'Boards', projects: 170 },
+    { month: 'Oct', product: 'Boards', projects: 176 },
+    { month: 'Nov', product: 'Boards', projects: 182 },
+    { month: 'Dec', product: 'Boards', projects: 190 },
+    { month: 'Jul', product: 'Automations', projects: 110 },
+    { month: 'Aug', product: 'Automations', projects: 135 },
+    { month: 'Sep', product: 'Automations', projects: 162 },
+    { month: 'Oct', product: 'Automations', projects: 194 },
+    { month: 'Nov', product: 'Automations', projects: 228 },
+    { month: 'Dec', product: 'Automations', projects: 265 },
+    { month: 'Jul', product: 'Insights', projects: 145 },
+    { month: 'Aug', product: 'Insights', projects: 132 },
+    { month: 'Sep', product: 'Insights', projects: 120 },
+    { month: 'Oct', product: 'Insights', projects: 108 },
+    { month: 'Nov', product: 'Insights', projects: 96 },
+    { month: 'Dec', product: 'Insights', projects: 84 },
+  ],
+};
+
+const PIE_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-pie-9-close-slices',
+  title: 'Budget allocation across 9 categories (%)',
+  description:
+    'Nine similarly sized slices make angle judgment nearly impossible, whereas sorted horizontal bars show exact rank instantly.',
+  columns: [
+    { key: 'category', label: 'Category', role: 'category', type: 'string' },
+    { key: 'share', label: 'Share', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { category: 'Engineering', share: 18 },
+    { category: 'Cloud Infra', share: 15 },
+    { category: 'Design & UX', share: 13 },
+    { category: 'Customer Support', share: 12 },
+    { category: 'Security & Ops', share: 11 },
+    { category: 'Docs & DevRel', share: 10 },
+    { category: 'QA & Tooling', share: 8 },
+    { category: 'Research', share: 7 },
+    { category: 'Community Events', share: 6 },
+  ],
+};
+
+const BUBBLE_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-bubble-skewed-y',
+  title: 'Adoption vs. ARR sized by active teams',
+  description:
+    'Skewed revenue values crush smaller segments near zero on a linear axis, while a log Y-axis separates every tier cleanly.',
+  columns: [
+    { key: 'segment', label: 'Segment', role: 'category', type: 'string' },
+    { key: 'adoptionPct', label: 'Adoption', role: 'numeric-x', type: 'number', unit: '%' },
+    { key: 'arr', label: 'Annual Revenue', role: 'numeric-y', type: 'number', unit: '$k' },
+    { key: 'teams', label: 'Active Teams', role: 'size', type: 'number', unit: 'teams' },
+    { key: 'tier', label: 'Tier', role: 'group', type: 'string' },
+  ],
+  rows: [
+    { segment: 'Solo Builders', adoptionPct: 28, arr: 12, teams: 460, tier: 'Starter' },
+    { segment: 'Small Studios', adoptionPct: 42, arr: 28, teams: 290, tier: 'Starter' },
+    { segment: 'Seed Startups', adoptionPct: 54, arr: 64, teams: 210, tier: 'Starter' },
+    { segment: 'Mid-Market SaaS', adoptionPct: 65, arr: 240, teams: 320, tier: 'Growth' },
+    { segment: 'Product Agencies', adoptionPct: 72, arr: 410, teams: 175, tier: 'Growth' },
+    { segment: 'Fintech Teams', adoptionPct: 81, arr: 980, teams: 140, tier: 'Enterprise' },
+    { segment: 'Global Retail', adoptionPct: 89, arr: 2800, teams: 95, tier: 'Enterprise' },
+  ],
+};
+
+const DIVERGING_BAR_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-diverging-bar-unsorted',
+  title: 'Quarter-over-quarter NPS shift by team',
+  description:
+    'Unsorted alphabetical rows mix positive and negative bars randomly, while sorting splits winners and drops cleanly.',
+  columns: [
+    { key: 'team', label: 'Team', role: 'category', type: 'string' },
+    { key: 'delta', label: 'NPS Change', role: 'value', type: 'number', unit: 'pts' },
+  ],
+  rows: [
+    { team: 'Billing Portal', delta: -11 },
+    { team: 'Chart Advisor', delta: 14 },
+    { team: 'Docs & Guides', delta: 3 },
+    { team: 'Legacy Export', delta: -16 },
+    { team: 'Mobile Sync', delta: -5 },
+    { team: 'Onboarding', delta: 18 },
+    { team: 'Search & Filters', delta: 7 },
+  ],
+};
+
+const DIVERGING_STACKED_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-diverging-stacked-alignment',
+  title: 'Team survey sentiment by workflow (%)',
+  description:
+    'Bottom-aligned stacked columns scatter neutral and negative segments across different heights, while a centered diverging stack aligns sentiment at 0%.',
+  columns: [
+    { key: 'workflow', label: 'Workflow', role: 'category', type: 'string' },
+    { key: 'sentiment', label: 'Sentiment', role: 'series', type: 'string' },
+    { key: 'share', label: 'Share', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { workflow: 'Local Dev', sentiment: 'Strongly Disagree', share: 4 },
+    { workflow: 'Local Dev', sentiment: 'Disagree', share: 8 },
+    { workflow: 'Local Dev', sentiment: 'Neutral', share: 14 },
+    { workflow: 'Local Dev', sentiment: 'Agree', share: 42 },
+    { workflow: 'Local Dev', sentiment: 'Strongly Agree', share: 32 },
+    { workflow: 'CI Pipeline', sentiment: 'Strongly Disagree', share: 12 },
+    { workflow: 'CI Pipeline', sentiment: 'Disagree', share: 20 },
+    { workflow: 'CI Pipeline', sentiment: 'Neutral', share: 18 },
+    { workflow: 'CI Pipeline', sentiment: 'Agree', share: 32 },
+    { workflow: 'CI Pipeline', sentiment: 'Strongly Agree', share: 18 },
+    { workflow: 'Docs & Specs', sentiment: 'Strongly Disagree', share: 18 },
+    { workflow: 'Docs & Specs', sentiment: 'Disagree', share: 24 },
+    { workflow: 'Docs & Specs', sentiment: 'Neutral', share: 20 },
+    { workflow: 'Docs & Specs', sentiment: 'Agree', share: 26 },
+    { workflow: 'Docs & Specs', sentiment: 'Strongly Agree', share: 12 },
+    { workflow: 'Code Review', sentiment: 'Strongly Disagree', share: 6 },
+    { workflow: 'Code Review', sentiment: 'Disagree', share: 12 },
+    { workflow: 'Code Review', sentiment: 'Neutral', share: 18 },
+    { workflow: 'Code Review', sentiment: 'Agree', share: 40 },
+    { workflow: 'Code Review', sentiment: 'Strongly Agree', share: 24 },
+  ],
+};
+
+const WATERFALL_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-waterfall-cumulative-bridge',
+  title: 'Quarterly ARR bridge ($k)',
+  description:
+    'Standalone columns show isolated deltas without cumulative progression, while a waterfall bridges each step cleanly.',
+  columns: [
+    { key: 'step', label: 'Step', role: 'category', type: 'string' },
+    { key: 'delta', label: 'ARR Change', role: 'value', type: 'number', unit: '$k' },
+  ],
+  rows: [
+    { step: 'Start ARR', delta: 240 },
+    { step: 'New Deals', delta: 68 },
+    { step: 'Expansion', delta: 34 },
+    { step: 'Contraction', delta: -18 },
+    { step: 'Churn', delta: -26 },
+    { step: 'Reactivation', delta: 14 },
+  ],
+};
+
+const FUNNEL_COMPARISON_DATASET: TabularDataset = {
+  id: 'compare-funnel-vs-pie',
+  title: 'Onboarding conversion stages (users)',
+  description:
+    'Sequential conversion stages are nested subsets, not independent slices of a 100% pie—a funnel shows true stage drop-off.',
+  columns: [
+    { key: 'stage', label: 'Stage', role: 'category', type: 'string' },
+    { key: 'users', label: 'Users', role: 'value', type: 'number', unit: 'users' },
+  ],
+  rows: [
+    { stage: 'Visited Site', users: 10000 },
+    { stage: 'Started Trial', users: 3400 },
+    { stage: 'Created Project', users: 1920 },
+    { stage: 'Invited Team', users: 940 },
+    { stage: 'Converted Paid', users: 420 },
+  ],
+};
+
 export const COMPARISON_SCENARIOS: Record<string, ComparisonScenario> = {
   'donut-chart': {
     id: 'compare-donut-chart',
@@ -565,6 +893,250 @@ export const COMPARISON_SCENARIOS: Record<string, ComparisonScenario> = {
       explanation:
         'Capping the color scale near the typical upper range restores clear contrast across normal work hours while keeping the spike brightest.',
       overrides: { capVisualMapMax: 55 },
+    },
+  },
+  'column-chart': {
+    id: 'compare-column-chart',
+    chartId: 'column-chart',
+    title: '12 cramped vertical columns vs. sorted horizontal bars',
+    dataset: COLUMN_COMPARISON_DATASET,
+    bad: {
+      chartId: 'column-chart',
+      label: '12 vertical columns',
+      explanation:
+        'Squeezing twelve long product names beneath vertical columns crowds the X-axis and forces tilted or truncated labels.',
+    },
+    good: {
+      chartId: 'bar-chart',
+      label: 'Horizontal bar chart',
+      explanation:
+        'Flipping the exact same categories to horizontal bars gives every label comfortable room to read left-to-right without rotation.',
+      transform: { sortOrder: 'desc', topN: null },
+    },
+  },
+  'grouped-bar-chart': {
+    id: 'compare-grouped-bar-chart',
+    chartId: 'grouped-bar-chart',
+    title: 'Truncated axis clusters vs. honest zero baseline',
+    dataset: GROUPED_BAR_COMPARISON_DATASET,
+    bad: {
+      chartId: 'grouped-bar-chart',
+      label: 'Truncated axis (starts at 65%)',
+      explanation:
+        'Starting the vertical axis at 65% makes an 82% Enterprise score look more than twice as large as Starter’s 72%, distorting the real gap.',
+      overrides: { forceAxisMin: 65 },
+    },
+    good: {
+      chartId: 'grouped-bar-chart',
+      label: 'Honest zero baseline',
+      explanation:
+        'Anchoring every cluster at zero keeps all bar heights proportional so viewers see the steady, realistic lift across plans.',
+      overrides: { forceAxisMin: 0 },
+    },
+  },
+  'bullet-chart': {
+    id: 'compare-bullet-chart',
+    chartId: 'bullet-chart',
+    title: 'Bars without goals vs. bullet target markers',
+    dataset: BULLET_COMPARISON_DATASET,
+    bad: {
+      chartId: 'bar-chart',
+      label: 'Actuals only (no targets)',
+      explanation:
+        'Plain bars show that Support SLA hit 88%, which looks strong in isolation—hiding the fact that it fell short of its 95% target.',
+    },
+    good: {
+      chartId: 'bullet-chart',
+      label: 'Bullet chart with targets',
+      explanation:
+        'Layering each KPI’s perpendicular target tick on the exact same dataset immediately highlights which goals were beaten and which missed.',
+    },
+  },
+  'radar-chart': {
+    id: 'compare-radar-chart',
+    chartId: 'radar-chart',
+    title: '5-polygon spiderweb vs. 2 focused profiles',
+    dataset: RADAR_COMPARISON_DATASET,
+    bad: {
+      chartId: 'radar-chart',
+      label: '5 overlapping polygons',
+      explanation:
+        'Stacking five bright polygons on radial spokes creates a tangled web where overlapping fills make individual teams impossible to trace.',
+    },
+    good: {
+      chartId: 'radar-chart',
+      label: 'Spotlight 2 key profiles',
+      explanation:
+        'Highlighting the two focal teams while muting the remaining three into subtle context preserves the full benchmark without visual clutter.',
+      overrides: { spotlightSeriesCount: 2 },
+    },
+  },
+  'ordered-bar-chart': {
+    id: 'compare-ordered-bar-chart',
+    chartId: 'ordered-bar-chart',
+    title: 'Alphabetical bars vs. rank-ordered bars',
+    dataset: ORDERED_BAR_COMPARISON_DATASET,
+    bad: {
+      chartId: 'bar-chart',
+      label: 'Alphabetical order',
+      explanation:
+        'Sorting by feature name forces readers to scan up and down the entire list just to figure out which request is #1, #2, or #3.',
+    },
+    good: {
+      chartId: 'ordered-bar-chart',
+      label: 'Sorted by rank (High → Low)',
+      explanation:
+        'Ordering bars from highest to lowest turns the exact same data into an instant priority list where rank order reads in one glance.',
+      transform: { sortOrder: 'desc', topN: null },
+    },
+  },
+  'dot-plot': {
+    id: 'compare-dot-plot',
+    chartId: 'dot-plot',
+    title: 'Truncated bars vs. honest Cleveland dot plot',
+    dataset: DOT_PLOT_COMPARISON_DATASET,
+    bad: {
+      chartId: 'bar-chart',
+      label: 'Truncated bar axis (starts at 82)',
+      explanation:
+        'Cutting off the zero baseline on bars makes 97 look nearly four times larger than 86 because viewers judge full bar length.',
+      overrides: { forceAxisMin: 82 },
+    },
+    good: {
+      chartId: 'dot-plot',
+      label: 'Cleveland dot plot',
+      explanation:
+        'Dots encode value by position rather than filled length, so zooming into the 85–98 range reveals small reliability differences honestly.',
+    },
+  },
+  'stacked-area-chart': {
+    id: 'compare-stacked-area-chart',
+    chartId: 'stacked-area-chart',
+    title: 'Wobbly stacked layers vs. unstacked multi-line',
+    dataset: STACKED_AREA_COMPARISON_DATASET,
+    bad: {
+      chartId: 'stacked-area-chart',
+      label: 'Stacked fluctuating layers',
+      explanation:
+        'Wild swings in the bottom layer shake every layer above it, making it look like Boards is bouncing wildly even though it grows steadily.',
+    },
+    good: {
+      chartId: 'line-chart',
+      label: 'Unstacked multi-line',
+      explanation:
+        'Putting every product line back on the same flat baseline reveals the real story: Boards and Automations grow smoothly while Insights declines.',
+    },
+  },
+  'pie-chart': {
+    id: 'compare-pie-chart',
+    chartId: 'pie-chart',
+    title: '9 close pie slices vs. sorted horizontal bars',
+    dataset: PIE_COMPARISON_DATASET,
+    bad: {
+      chartId: 'pie-chart',
+      label: '9 similar-sized slices',
+      explanation:
+        'With nine slices between 6% and 18%, slice angles look nearly identical and readers cannot tell whether 12% is bigger than 11%.',
+    },
+    good: {
+      chartId: 'ordered-bar-chart',
+      label: 'Sorted horizontal bars',
+      explanation:
+        'Moving the same percentages onto a shared zero baseline makes every 1% step and overall ranking unmistakable.',
+      transform: { sortOrder: 'desc', topN: null },
+    },
+  },
+  'bubble-chart': {
+    id: 'compare-bubble-chart',
+    chartId: 'bubble-chart',
+    title: 'Linear axis crush vs. logarithmic Y-axis',
+    dataset: BUBBLE_COMPARISON_DATASET,
+    bad: {
+      chartId: 'bubble-chart',
+      label: 'Linear revenue axis',
+      explanation:
+        'One $2.8M Enterprise segment stretches the linear axis so far that all Starter and Growth bubbles pile together at the bottom.',
+      overrides: { logScale: false },
+    },
+    good: {
+      chartId: 'bubble-chart',
+      label: 'Logarithmic Y-axis',
+      explanation:
+        'Switching the Y-axis to a log scale spreads every order of magnitude cleanly while keeping bubble area strictly proportional to team count.',
+      overrides: { logScale: true },
+    },
+  },
+  'diverging-bar-chart': {
+    id: 'compare-diverging-bar-chart',
+    chartId: 'diverging-bar-chart',
+    title: 'Unsorted gains & drops vs. sorted divergence',
+    dataset: DIVERGING_BAR_COMPARISON_DATASET,
+    bad: {
+      chartId: 'diverging-bar-chart',
+      label: 'Alphabetical order',
+      explanation:
+        'Mixing positive and negative bars in alphabetical order creates a jagged zigzag that slows down spotting biggest winners and regressions.',
+    },
+    good: {
+      chartId: 'diverging-bar-chart',
+      label: 'Sorted from gain to drop',
+      explanation:
+        'Sorting descending groups all positive improvements at the top and negative drops at the bottom, framing the zero split immediately.',
+      transform: { sortOrder: 'desc', topN: null },
+    },
+  },
+  'diverging-stacked-bar-chart': {
+    id: 'compare-diverging-stacked-bar-chart',
+    chartId: 'diverging-stacked-bar-chart',
+    title: 'Bottom-aligned stacked columns vs. centered diverging stack',
+    dataset: DIVERGING_STACKED_COMPARISON_DATASET,
+    bad: {
+      chartId: 'stacked-bar-chart',
+      label: 'Bottom-aligned stacked columns',
+      explanation:
+        'Stacking all five survey categories upward from zero scatters the neutral and positive segments at uneven heights, hiding net sentiment.',
+    },
+    good: {
+      chartId: 'diverging-stacked-bar-chart',
+      label: 'Centered diverging stack',
+      explanation:
+        'Aligning the neutral midpoint at 0% pushes positive agreement right and disagreement left so net sentiment compares effortlessly across rows.',
+    },
+  },
+  'waterfall-chart': {
+    id: 'compare-waterfall-chart',
+    chartId: 'waterfall-chart',
+    title: 'Isolated delta columns vs. cumulative waterfall',
+    dataset: WATERFALL_COMPARISON_DATASET,
+    bad: {
+      chartId: 'column-chart',
+      label: 'Standalone columns',
+      explanation:
+        'Plotting each revenue change from zero shows individual deltas, but hides how they build up or subtract from the starting ARR total.',
+    },
+    good: {
+      chartId: 'waterfall-chart',
+      label: 'Cumulative waterfall',
+      explanation:
+        'Floating each gain and drop from the running subtotal visually bridges Opening ARR to the ending total step by step.',
+    },
+  },
+  'funnel-chart': {
+    id: 'compare-funnel-chart',
+    chartId: 'funnel-chart',
+    title: 'Sequential stages in a pie vs. conversion funnel',
+    dataset: FUNNEL_COMPARISON_DATASET,
+    bad: {
+      chartId: 'pie-chart',
+      label: 'Pie chart of stages',
+      explanation:
+        'Pie slices imply independent parts of a 100% total, which is false for a funnel where paid users are already counted inside site visitors.',
+    },
+    good: {
+      chartId: 'funnel-chart',
+      label: 'Ordered conversion funnel',
+      explanation:
+        'Stepping sequentially from top to bottom honestly shows progressive drop-off between onboarding stages without falsely summing subsets.',
     },
   },
 };

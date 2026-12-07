@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  getAvailableCharts,
   getChartById,
   getIntents,
   getPhase1CoreCharts,
@@ -40,6 +41,33 @@ describe('Knowledge Base Loader', () => {
     ]);
     expect(coreCharts.every((c) => c.phase === 1)).toBe(true);
     expect(getPilotCharts()).toHaveLength(3);
+  });
+
+  it('E2-01: loads all 23 available charts (phase <= 2) while keeping Phase 1 core (10) and pilot (3) intact', () => {
+    const available = getAvailableCharts();
+    expect(available).toHaveLength(23);
+    expect(available.every((c) => c.phase <= 2)).toBe(true);
+    expect(getPhase1CoreCharts()).toHaveLength(10);
+    expect(getPilotCharts()).toHaveLength(3);
+
+    const ids = new Set(available.map((c) => c.id));
+    for (const phase2Id of [
+      'column-chart',
+      'grouped-bar-chart',
+      'bullet-chart',
+      'radar-chart',
+      'ordered-bar-chart',
+      'dot-plot',
+      'stacked-area-chart',
+      'pie-chart',
+      'bubble-chart',
+      'diverging-bar-chart',
+      'diverging-stacked-bar-chart',
+      'waterfall-chart',
+      'funnel-chart',
+    ]) {
+      expect(ids.has(phase2Id)).toBe(true);
+    }
   });
 
   it('resolves pilot, non-pilot, and unknown chart IDs safely (SC-08)', () => {
@@ -380,5 +408,73 @@ describe('Decision Scoring Engine', () => {
       });
       expect(res.status).toBe('recommended');
     }
+  });
+
+  it('E2-02: yields recommended charts for newly populated ranking, deviation, and flow intents', () => {
+    const available = getAvailableCharts();
+
+    const ranking = evaluateCatalog(available, {
+      ...DEFAULT_FILTER_STATE,
+      intent: 'ranking',
+    });
+    const rankingRecIds = ranking
+      .filter((r) => r.status === 'recommended')
+      .map((r) => r.chart.id);
+    expect(rankingRecIds).toContain('ordered-bar-chart');
+    expect(rankingRecIds).toContain('dot-plot');
+    expect(ranking).toHaveLength(23);
+
+    const deviation = evaluateCatalog(available, {
+      ...DEFAULT_FILTER_STATE,
+      intent: 'deviation',
+    });
+    const deviationRecIds = deviation
+      .filter((r) => r.status === 'recommended')
+      .map((r) => r.chart.id);
+    expect(deviationRecIds).toContain('diverging-bar-chart');
+    expect(deviationRecIds).toContain('waterfall-chart');
+    expect(deviation).toHaveLength(23);
+
+    const flow = evaluateCatalog(available, {
+      ...DEFAULT_FILTER_STATE,
+      intent: 'flow',
+    });
+    const flowRecIds = flow
+      .filter((r) => r.status === 'recommended')
+      .map((r) => r.chart.id);
+    expect(flowRecIds).toContain('funnel-chart');
+    expect(flow).toHaveLength(23);
+  });
+
+  it('E2-03: marks radar-chart not-recommended on outliers/negatives and pie-chart not-recommended on medium categories', () => {
+    const radar = getChartById('radar-chart')!;
+    const pie = getChartById('pie-chart')!;
+
+    const radarOutliers = evaluateChart(radar, {
+      ...DEFAULT_FILTER_STATE,
+      hasOutliers: true,
+    });
+    expect(radarOutliers.status).toBe('not-recommended');
+    expect(
+      radarOutliers.warnings.some((w) => w.trigger === 'extreme-outliers'),
+    ).toBe(true);
+
+    const radarNegative = evaluateChart(radar, {
+      ...DEFAULT_FILTER_STATE,
+      hasNegativeValues: true,
+    });
+    expect(radarNegative.status).toBe('not-recommended');
+    expect(
+      radarNegative.warnings.some((w) => w.trigger === 'negative-values'),
+    ).toBe(true);
+
+    const pieMedium = evaluateChart(pie, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'medium',
+    });
+    expect(pieMedium.status).toBe('not-recommended');
+    expect(
+      pieMedium.warnings.some((w) => w.trigger === 'too-many-categories'),
+    ).toBe(true);
   });
 });

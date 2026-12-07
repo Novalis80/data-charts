@@ -4,6 +4,8 @@ import {
   AREA_CHART_DATASET,
   BAR_CHART_DATASET,
   BOX_PLOT_DATASET,
+  BUBBLE_CHART_DATASET,
+  BULLET_CHART_DATASET,
   DONUT_CHART_DATASET,
   getSampleDatasetForChart,
   hasInteractiveChart,
@@ -13,9 +15,13 @@ import {
   SCATTERPLOT_DATASET,
   STACKED_BAR_CHART_DATASET,
   TREEMAP_DATASET,
+  WATERFALL_CHART_DATASET,
 } from '../../data/sampleDatasets';
 import type { TabularDataset } from '../../domain/dataset';
-import { getPhase1CoreCharts } from '../../domain/knowledgeBase';
+import {
+  getAvailableCharts,
+  getPhase1CoreCharts,
+} from '../../domain/knowledgeBase';
 import { buildChartOption, buildComparisonOption } from '../optionBuilders';
 import { tactileCobaltTheme } from '../tactileCobaltTheme';
 
@@ -396,9 +402,10 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
       expect(option.aria).toEqual({ enabled: true });
     }
 
-    expect(hasInteractiveChart('column-chart')).toBe(false);
-    expect(hasInteractiveChart('dot-plot')).toBe(false);
+    expect(hasInteractiveChart('column-chart')).toBe(true);
+    expect(hasInteractiveChart('dot-plot')).toBe(true);
     expect(hasInteractiveChart('violin-plot')).toBe(false);
+    expect(hasInteractiveChart('sankey-diagram')).toBe(false);
     expect(hasInteractiveChart('non-existent-chart')).toBe(false);
     expect(hasInteractiveChart('toString')).toBe(false);
     expect(getSampleDatasetForChart('toString')).toBeUndefined();
@@ -619,5 +626,206 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
 
     expect(tactileCobaltTheme.logAxis).toBeDefined();
     expect(tactileCobaltTheme.logAxis).toEqual(tactileCobaltTheme.valueAxis);
+  });
+
+  it('E2-04: marks all 23 available charts interactive with valid sample datasets and option builders', () => {
+    const availableCharts = getAvailableCharts();
+    expect(availableCharts).toHaveLength(23);
+
+    for (const chart of availableCharts) {
+      expect(hasInteractiveChart(chart.id)).toBe(true);
+      const dataset = getSampleDatasetForChart(chart.id);
+      expect(dataset).toBeDefined();
+      expect(dataset!.rows.length).toBeGreaterThan(0);
+
+      const option = buildChartOption(chart.id, dataset!) as Record<
+        string,
+        unknown
+      >;
+      expect(option.aria).toEqual({ enabled: true });
+      expect(Array.isArray(option.series)).toBe(true);
+    }
+
+    // Prototype keys and missing required roles are safely rejected
+    expect(hasInteractiveChart('constructor')).toBe(false);
+    expect(getSampleDatasetForChart('constructor')).toBeUndefined();
+    expect(() =>
+      buildChartOption('bubble-chart', SCATTERPLOT_DATASET),
+    ).toThrow(/missing required column role "size"/i);
+    expect(() =>
+      buildChartOption('bullet-chart', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "target"/i);
+    expect(() =>
+      buildChartOption('radar-chart', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "series"/i);
+  });
+
+  it('E2-05: scales bubble-chart diameter proportionally to sqrt(size) and handles size <= 0 safely', () => {
+    const opt = buildChartOption(
+      'bubble-chart',
+      BUBBLE_CHART_DATASET,
+    ) as Record<string, unknown>;
+    expect(opt.aria).toEqual({ enabled: true });
+
+    const series = opt.series as Array<{
+      type: string;
+      symbolSize: (val: unknown) => number;
+    }>;
+    expect(series.length).toBeGreaterThanOrEqual(1);
+    expect(series[0].type).toBe('scatter');
+    expect(typeof series[0].symbolSize).toBe('function');
+
+    const fn = series[0].symbolSize;
+    const minPx = fn([0, 0, 68, 'min']);
+    const midPx = fn([0, 0, 195, 'mid']);
+    const maxPx = fn([0, 0, 420, 'max']);
+    expect(minPx).toBeCloseTo(10, 5);
+    expect(maxPx).toBeCloseTo(40, 5);
+    expect(midPx).toBeGreaterThan(minPx);
+    expect(midPx).toBeLessThan(maxPx);
+
+    // Zero, negative, and NaN sizes clamp cleanly to minPx without NaN
+    expect(fn([0, 0, 0, 'zero'])).toBe(10);
+    expect(fn([0, 0, -50, 'neg'])).toBe(10);
+    expect(Number.isNaN(fn([0, 0, Number.NaN, 'nan']))).toBe(false);
+    expect(fn([0, 0, Number.NaN, 'nan'])).toBe(10);
+  });
+
+  it('E2-06: computes waterfall assist offsets and colors for gains, drops, and anchor bar accurately', () => {
+    const opt = buildChartOption(
+      'waterfall-chart',
+      WATERFALL_CHART_DATASET,
+    ) as Record<string, unknown>;
+    expect(opt.aria).toEqual({ enabled: true });
+
+    const series = opt.series as Array<{
+      name: string;
+      type: string;
+      stack?: string;
+      data: Array<number | { value: number; itemStyle: { color: string } }>;
+    }>;
+    expect(series).toHaveLength(2);
+    expect(series[0].name).toBe('Assist');
+    expect(series[0].stack).toBe('waterfall');
+    expect(series[1].stack).toBe('waterfall');
+
+    // WATERFALL_CHART_DATASET deltas: [240, +68, +34, -18, -26, +14]
+    // Running totals:                  240, 308, 342, 324, 298, 312
+    // Assist offsets:                    0, 240, 308, 324, 298, 298
+    expect(series[0].data).toEqual([0, 240, 308, 324, 298, 298]);
+
+    const barData = series[1].data as Array<{
+      value: number;
+      itemStyle: { color: string };
+    }>;
+    expect(barData.map((d) => d.value)).toEqual([240, 68, 34, 18, 26, 14]);
+    expect(barData[0].itemStyle.color).toBe('#60A5FA'); // anchor cobalt
+    expect(barData[1].itemStyle.color).toBe('#34D399'); // gain emerald
+    expect(barData[3].itemStyle.color).toBe('#FB7185'); // drop rose
+    expect(barData.every((d) => Number.isFinite(d.value))).toBe(true);
+
+    // Negative cumulative waterfall steps stack downward from negative assist offsets
+    const negativeCumulativeDataset: TabularDataset = {
+      id: 'waterfall-below-zero',
+      title: 'Below-zero running balance',
+      description: 'Steps that stay below zero and partially recover.',
+      columns: [
+        { key: 'step', label: 'Step', role: 'category', type: 'string' },
+        { key: 'delta', label: 'Delta', role: 'value', type: 'number' },
+      ],
+      rows: [
+        { step: 'Opening Deficit', delta: -20 },
+        { step: 'Further Drop', delta: -30 },
+        { step: 'Partial Recovery', delta: 15 },
+      ],
+    };
+
+    const negOpt = buildChartOption(
+      'waterfall-chart',
+      negativeCumulativeDataset,
+    ) as Record<string, unknown>;
+    const negSeries = negOpt.series as Array<{
+      name: string;
+      data: Array<number | { value: number; itemStyle: { color: string } }>;
+    }>;
+    // Running totals: 0 -> -20 -> -50 -> -35
+    // Below-zero segments: [0, -20] (assist 0, bar -20), [-20, -50] (assist -20, bar -30), [-50, -35] (assist -35, bar -15)
+    expect(negSeries[0].data).toEqual([0, -20, -35]);
+    const negBars = negSeries[1].data as Array<{ value: number }>;
+    expect(negBars.map((d) => d.value)).toEqual([-20, -30, -15]);
+  });
+
+  it('E2-07: builds bullet-chart horizontal actual bars plus target marker scatter series and rejects missing target', () => {
+    const opt = buildChartOption(
+      'bullet-chart',
+      BULLET_CHART_DATASET,
+    ) as Record<string, unknown>;
+    expect(opt.aria).toEqual({ enabled: true });
+
+    const series = opt.series as Array<{
+      name: string;
+      type: string;
+      showBackground?: boolean;
+      data: unknown[];
+    }>;
+    expect(series).toHaveLength(2);
+    const actualBar = series.find((s) => s.type === 'bar' && s.name === 'Actual');
+    const targetScatter = series.find((s) => s.type === 'scatter');
+    expect(actualBar).toBeDefined();
+    expect(actualBar!.showBackground).toBe(true);
+    expect(targetScatter).toBeDefined();
+    expect(actualBar!.data).toEqual([86, 74, 94, 91, 68]);
+    expect(targetScatter!.data).toEqual([
+      [80, 0],
+      [78, 1],
+      [90, 2],
+      [95, 3],
+      [72, 4],
+    ]);
+
+    expect(() =>
+      buildChartOption('bullet-chart', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "target"/i);
+  });
+
+  it('E2-08: provides valid single-dataset Bad vs. Good scenarios for all 23 available charts with universalTransition and reducedMotion', () => {
+    const availableCharts = getAvailableCharts();
+    expect(availableCharts).toHaveLength(23);
+
+    for (const chart of availableCharts) {
+      const scenario = getComparisonScenario(chart.id);
+      expect(scenario).toBeDefined();
+      expect(scenario!.dataset.rows.length).toBeGreaterThan(0);
+
+      const badOpt = buildComparisonOption(scenario!, 'bad') as Record<
+        string,
+        unknown
+      >;
+      const goodOpt = buildComparisonOption(scenario!, 'good') as Record<
+        string,
+        unknown
+      >;
+      expect(badOpt.aria).toEqual({ enabled: true });
+      expect(goodOpt.aria).toEqual({ enabled: true });
+
+      const badSeries = badOpt.series as Array<{
+        universalTransition?: { enabled: boolean };
+      }>;
+      const goodSeries = goodOpt.series as Array<{
+        universalTransition?: { enabled: boolean };
+      }>;
+      expect(
+        badSeries.every((s) => s.universalTransition?.enabled === true),
+      ).toBe(true);
+      expect(
+        goodSeries.every((s) => s.universalTransition?.enabled === true),
+      ).toBe(true);
+
+      const reducedOpt = buildComparisonOption(scenario!, 'good', {
+        reducedMotion: true,
+      }) as Record<string, unknown>;
+      expect(reducedOpt.animationDuration).toBe(0);
+      expect(reducedOpt.animationDurationUpdate).toBe(0);
+    }
   });
 });

@@ -7,14 +7,15 @@ import type {
   TimeAxisMode,
 } from '../domain/types';
 
-const STEP1_INTENT_IDS: IntentId[] = [
+const VISIBLE_INTENT_IDS: IntentId[] = [
   'comparison',
+  'ranking',
   'change-over-time',
   'part-to-whole',
   'distribution',
   'correlation',
-  'ranking',
   'deviation',
+  'flow',
 ];
 
 const CATEGORY_OPTIONS: Array<{ value: CategoryBucket; label: string }> = [
@@ -44,7 +45,7 @@ export function DecisionFilterPanel({
   totalCharts,
   onChange,
 }: DecisionFilterPanelProps) {
-  const visibleIntents = STEP1_INTENT_IDS.map((id) =>
+  const visibleIntents = VISIBLE_INTENT_IDS.map((id) =>
     intents.find((intent) => intent.id === id),
   ).filter((item): item is IntentDefinition => Boolean(item));
 

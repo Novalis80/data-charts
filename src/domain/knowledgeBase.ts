@@ -32,6 +32,10 @@ export function getPhase1CoreCharts(): ChartDefinition[] {
   return knowledgeBase.charts.filter((chart) => chart.phase === 1);
 }
 
+export function getAvailableCharts(): ChartDefinition[] {
+  return knowledgeBase.charts.filter((chart) => chart.phase <= 2);
+}
+
 export function getChartById(id: string): ChartDefinition | undefined {
   return chartMap.get(id);
 }

@@ -392,6 +392,390 @@ export const HEATMAP_DATASET: TabularDataset = {
   ],
 };
 
+export const COLUMN_CHART_DATASET: TabularDataset = {
+  id: 'sample-column-monthly-workspaces',
+  title: 'New workspaces created by month',
+  description:
+    'Six short monthly buckets plotted vertically on a zero baseline so left-to-right growth reads naturally.',
+  columns: [
+    { key: 'month', label: 'Month', role: 'category', type: 'string' },
+    {
+      key: 'workspaces',
+      label: 'Workspaces',
+      role: 'value',
+      type: 'number',
+      unit: 'workspaces',
+    },
+  ],
+  rows: [
+    { month: 'Jul', workspaces: 148 },
+    { month: 'Aug', workspaces: 172 },
+    { month: 'Sep', workspaces: 164 },
+    { month: 'Oct', workspaces: 205 },
+    { month: 'Nov', workspaces: 238 },
+    { month: 'Dec', workspaces: 264 },
+  ],
+};
+
+export const GROUPED_BAR_CHART_DATASET: TabularDataset = {
+  id: 'sample-grouped-bar-region-platform',
+  title: 'Weekly active users by region & platform (k)',
+  description:
+    'Three platforms placed side by side across four regions so every sub-group starts from a common zero baseline.',
+  columns: [
+    { key: 'region', label: 'Region', role: 'category', type: 'string' },
+    { key: 'platform', label: 'Platform', role: 'series', type: 'string' },
+    {
+      key: 'users',
+      label: 'Active Users',
+      role: 'value',
+      type: 'number',
+      unit: 'k',
+    },
+  ],
+  rows: [
+    { region: 'North America', platform: 'Web', users: 84 },
+    { region: 'North America', platform: 'iOS', users: 62 },
+    { region: 'North America', platform: 'Android', users: 41 },
+    { region: 'Europe', platform: 'Web', users: 72 },
+    { region: 'Europe', platform: 'iOS', users: 48 },
+    { region: 'Europe', platform: 'Android', users: 54 },
+    { region: 'APAC', platform: 'Web', users: 58 },
+    { region: 'APAC', platform: 'iOS', users: 44 },
+    { region: 'APAC', platform: 'Android', users: 67 },
+    { region: 'LATAM', platform: 'Web', users: 34 },
+    { region: 'LATAM', platform: 'iOS', users: 22 },
+    { region: 'LATAM', platform: 'Android', users: 46 },
+  ],
+};
+
+export const BULLET_CHART_DATASET: TabularDataset = {
+  id: 'sample-bullet-q4-kpis',
+  title: 'Q4 product KPIs vs. target (% of goal)',
+  description:
+    'Actual KPI attainment layered against benchmark bands and perpendicular target markers.',
+  columns: [
+    { key: 'kpi', label: 'KPI', role: 'category', type: 'string' },
+    {
+      key: 'actual',
+      label: 'Actual',
+      role: 'value',
+      type: 'number',
+      unit: '%',
+    },
+    {
+      key: 'target',
+      label: 'Target',
+      role: 'target',
+      type: 'number',
+      unit: '%',
+    },
+  ],
+  rows: [
+    { kpi: 'Trial Activation', actual: 86, target: 80 },
+    { kpi: '30-Day Retention', actual: 74, target: 78 },
+    { kpi: 'Self-Serve Revenue', actual: 94, target: 90 },
+    { kpi: 'Support SLA Met', actual: 91, target: 95 },
+    { kpi: 'Feature Adoption', actual: 68, target: 72 },
+  ],
+};
+
+export const RADAR_CHART_DATASET: TabularDataset = {
+  id: 'sample-radar-design-system-audit',
+  title: 'Design system maturity score (0–100)',
+  description:
+    'Six normalized quality metrics comparing the current v2 system against the legacy v1 library.',
+  columns: [
+    { key: 'dimension', label: 'Dimension', role: 'category', type: 'string' },
+    { key: 'version', label: 'System', role: 'series', type: 'string' },
+    {
+      key: 'score',
+      label: 'Score',
+      role: 'value',
+      type: 'number',
+      unit: 'pts',
+    },
+  ],
+  rows: [
+    { dimension: 'Accessibility', version: 'v2 System', score: 92 },
+    { dimension: 'Performance', version: 'v2 System', score: 88 },
+    { dimension: 'Consistency', version: 'v2 System', score: 90 },
+    { dimension: 'Documentation', version: 'v2 System', score: 82 },
+    { dimension: 'Token Coverage', version: 'v2 System', score: 95 },
+    { dimension: 'Mobile Fit', version: 'v2 System', score: 84 },
+    { dimension: 'Accessibility', version: 'v1 Legacy', score: 62 },
+    { dimension: 'Performance', version: 'v1 Legacy', score: 74 },
+    { dimension: 'Consistency', version: 'v1 Legacy', score: 58 },
+    { dimension: 'Documentation', version: 'v1 Legacy', score: 52 },
+    { dimension: 'Token Coverage', version: 'v1 Legacy', score: 45 },
+    { dimension: 'Mobile Fit', version: 'v1 Legacy', score: 66 },
+  ],
+};
+
+export const ORDERED_BAR_CHART_DATASET: TabularDataset = {
+  id: 'sample-ordered-bar-feature-votes',
+  title: 'Top customer feature requests by votes',
+  description:
+    'Ranked from highest to lowest demand so readers spot top priorities in one scan.',
+  columns: [
+    { key: 'feature', label: 'Feature', role: 'category', type: 'string' },
+    {
+      key: 'votes',
+      label: 'Votes',
+      role: 'value',
+      type: 'number',
+      unit: 'votes',
+    },
+  ],
+  rows: [
+    { feature: 'CSV / JSON Profiler', votes: 342 },
+    { feature: 'Keyboard Shortcuts', votes: 278 },
+    { feature: 'Saved Filter Presets', votes: 231 },
+    { feature: 'Slack Digest Alerts', votes: 194 },
+    { feature: 'Audit Log Export', votes: 158 },
+    { feature: 'Role-Based Views', votes: 126 },
+    { feature: 'Custom Color Tokens', votes: 92 },
+  ],
+};
+
+export const DOT_PLOT_DATASET: TabularDataset = {
+  id: 'sample-dot-plot-csat-areas',
+  title: 'Customer satisfaction by product area (out of 100)',
+  description:
+    'Scores tightly clustered between 74 and 93 where dots encode position cleanly without misleading truncated bars.',
+  columns: [
+    { key: 'area', label: 'Product Area', role: 'category', type: 'string' },
+    {
+      key: 'score',
+      label: 'CSAT Score',
+      role: 'value',
+      type: 'number',
+      unit: 'pts',
+    },
+  ],
+  rows: [
+    { area: 'Search & Filters', score: 93 },
+    { area: 'Chart Preview', score: 90 },
+    { area: 'Onboarding Flow', score: 87 },
+    { area: 'Team Permissions', score: 84 },
+    { area: 'Docs & Guides', score: 82 },
+    { area: 'Mobile Layout', score: 79 },
+    { area: 'Billing Portal', score: 76 },
+    { area: 'Legacy Importer', score: 74 },
+  ],
+};
+
+export const STACKED_AREA_CHART_DATASET: TabularDataset = {
+  id: 'sample-stacked-area-active-seats',
+  title: 'Monthly active seats by plan tier',
+  description:
+    'Three cumulative plan tiers stacked over time to show total growth alongside composition.',
+  columns: [
+    { key: 'month', label: 'Month', role: 'time', type: 'date' },
+    { key: 'tier', label: 'Plan Tier', role: 'series', type: 'string' },
+    {
+      key: 'seats',
+      label: 'Active Seats',
+      role: 'value',
+      type: 'number',
+      unit: 'seats',
+    },
+  ],
+  rows: [
+    { month: 'Jul', tier: 'Starter', seats: 420 },
+    { month: 'Aug', tier: 'Starter', seats: 465 },
+    { month: 'Sep', tier: 'Starter', seats: 510 },
+    { month: 'Oct', tier: 'Starter', seats: 548 },
+    { month: 'Nov', tier: 'Starter', seats: 590 },
+    { month: 'Dec', tier: 'Starter', seats: 640 },
+    { month: 'Jul', tier: 'Growth', seats: 260 },
+    { month: 'Aug', tier: 'Growth', seats: 295 },
+    { month: 'Sep', tier: 'Growth', seats: 332 },
+    { month: 'Oct', tier: 'Growth', seats: 378 },
+    { month: 'Nov', tier: 'Growth', seats: 424 },
+    { month: 'Dec', tier: 'Growth', seats: 472 },
+    { month: 'Jul', tier: 'Enterprise', seats: 140 },
+    { month: 'Aug', tier: 'Enterprise', seats: 162 },
+    { month: 'Sep', tier: 'Enterprise', seats: 188 },
+    { month: 'Oct', tier: 'Enterprise', seats: 215 },
+    { month: 'Nov', tier: 'Enterprise', seats: 248 },
+    { month: 'Dec', tier: 'Enterprise', seats: 286 },
+  ],
+};
+
+export const PIE_CHART_DATASET: TabularDataset = {
+  id: 'sample-pie-device-share',
+  title: 'Sessions by device category',
+  description:
+    'Three distinct part-to-whole shares summing to 100%, anchored at 12 o’clock from largest to smallest.',
+  columns: [
+    { key: 'device', label: 'Device', role: 'category', type: 'string' },
+    { key: 'share', label: 'Share', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { device: 'Desktop', share: 61 },
+    { device: 'Mobile', share: 29 },
+    { device: 'Tablet', share: 10 },
+  ],
+};
+
+export const BUBBLE_CHART_DATASET: TabularDataset = {
+  id: 'sample-bubble-adoption-retention',
+  title: 'Feature adoption vs. retention sized by active teams',
+  description:
+    'Three numeric variables where bubble area scales by square root of active teams across customer tiers.',
+  columns: [
+    { key: 'segment', label: 'Segment', role: 'category', type: 'string' },
+    {
+      key: 'adoptionPct',
+      label: 'Feature Adoption',
+      role: 'numeric-x',
+      type: 'number',
+      unit: '%',
+    },
+    {
+      key: 'retentionPct',
+      label: '90-Day Retention',
+      role: 'numeric-y',
+      type: 'number',
+      unit: '%',
+    },
+    {
+      key: 'teams',
+      label: 'Active Teams',
+      role: 'size',
+      type: 'number',
+      unit: 'teams',
+    },
+    { key: 'tier', label: 'Tier', role: 'group', type: 'string' },
+  ],
+  rows: [
+    { segment: 'Solo Builders', adoptionPct: 34, retentionPct: 62, teams: 420, tier: 'Starter' },
+    { segment: 'Freelance Studios', adoptionPct: 48, retentionPct: 71, teams: 260, tier: 'Starter' },
+    { segment: 'Early Startups', adoptionPct: 56, retentionPct: 75, teams: 185, tier: 'Starter' },
+    { segment: 'SaaS Product', adoptionPct: 68, retentionPct: 82, teams: 310, tier: 'Growth' },
+    { segment: 'Design Agencies', adoptionPct: 62, retentionPct: 79, teams: 140, tier: 'Growth' },
+    { segment: 'Fintech Scaleups', adoptionPct: 78, retentionPct: 88, teams: 195, tier: 'Growth' },
+    { segment: 'Global Retail', adoptionPct: 84, retentionPct: 92, teams: 95, tier: 'Enterprise' },
+    { segment: 'Cloud Platforms', adoptionPct: 91, retentionPct: 95, teams: 120, tier: 'Enterprise' },
+    { segment: 'Healthcare Orgs', adoptionPct: 74, retentionPct: 89, teams: 68, tier: 'Enterprise' },
+  ],
+};
+
+export const DIVERGING_BAR_CHART_DATASET: TabularDataset = {
+  id: 'sample-diverging-bar-nps-shift',
+  title: 'Quarter-over-quarter NPS change by product team',
+  description:
+    'Positive gains extend right in emerald and negative drops extend left in rose from a shared zero baseline.',
+  columns: [
+    { key: 'team', label: 'Team', role: 'category', type: 'string' },
+    {
+      key: 'delta',
+      label: 'NPS Change',
+      role: 'value',
+      type: 'number',
+      unit: 'pts',
+    },
+  ],
+  rows: [
+    { team: 'Onboarding', delta: 18 },
+    { team: 'Chart Advisor', delta: 14 },
+    { team: 'Search & Filters', delta: 7 },
+    { team: 'Docs & Guides', delta: 3 },
+    { team: 'Mobile Sync', delta: -5 },
+    { team: 'Billing Portal', delta: -11 },
+    { team: 'Legacy Export', delta: -16 },
+  ],
+};
+
+export const DIVERGING_STACKED_BAR_CHART_DATASET: TabularDataset = {
+  id: 'sample-diverging-stacked-survey',
+  title: 'Developer workflow satisfaction survey (%)',
+  description:
+    'Five-point Likert responses centered on the neutral midpoint so positive and negative sentiment compare cleanly.',
+  columns: [
+    { key: 'workflow', label: 'Workflow', role: 'category', type: 'string' },
+    { key: 'sentiment', label: 'Response', role: 'series', type: 'string' },
+    { key: 'share', label: 'Share', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { workflow: 'Local Dev Speed', sentiment: 'Strongly Disagree', share: 4 },
+    { workflow: 'Local Dev Speed', sentiment: 'Disagree', share: 8 },
+    { workflow: 'Local Dev Speed', sentiment: 'Neutral', share: 14 },
+    { workflow: 'Local Dev Speed', sentiment: 'Agree', share: 42 },
+    { workflow: 'Local Dev Speed', sentiment: 'Strongly Agree', share: 32 },
+    { workflow: 'CI Pipeline', sentiment: 'Strongly Disagree', share: 10 },
+    { workflow: 'CI Pipeline', sentiment: 'Disagree', share: 18 },
+    { workflow: 'CI Pipeline', sentiment: 'Neutral', share: 20 },
+    { workflow: 'CI Pipeline', sentiment: 'Agree', share: 34 },
+    { workflow: 'CI Pipeline', sentiment: 'Strongly Agree', share: 18 },
+    { workflow: 'Code Review', sentiment: 'Strongly Disagree', share: 6 },
+    { workflow: 'Code Review', sentiment: 'Disagree', share: 12 },
+    { workflow: 'Code Review', sentiment: 'Neutral', share: 18 },
+    { workflow: 'Code Review', sentiment: 'Agree', share: 40 },
+    { workflow: 'Code Review', sentiment: 'Strongly Agree', share: 24 },
+    { workflow: 'Docs & Specs', sentiment: 'Strongly Disagree', share: 16 },
+    { workflow: 'Docs & Specs', sentiment: 'Disagree', share: 24 },
+    { workflow: 'Docs & Specs', sentiment: 'Neutral', share: 22 },
+    { workflow: 'Docs & Specs', sentiment: 'Agree', share: 26 },
+    { workflow: 'Docs & Specs', sentiment: 'Strongly Agree', share: 12 },
+    { workflow: 'Release Safety', sentiment: 'Strongly Disagree', share: 5 },
+    { workflow: 'Release Safety', sentiment: 'Disagree', share: 11 },
+    { workflow: 'Release Safety', sentiment: 'Neutral', share: 16 },
+    { workflow: 'Release Safety', sentiment: 'Agree', share: 44 },
+    { workflow: 'Release Safety', sentiment: 'Strongly Agree', share: 24 },
+  ],
+};
+
+export const WATERFALL_CHART_DATASET: TabularDataset = {
+  id: 'sample-waterfall-arr-bridge',
+  title: 'Quarterly ARR bridge ($k)',
+  description:
+    'Starts from opening ARR and steps through positive gains and negative drops to reveal cumulative movement.',
+  columns: [
+    { key: 'step', label: 'Step', role: 'category', type: 'string' },
+    {
+      key: 'delta',
+      label: 'ARR Change',
+      role: 'value',
+      type: 'number',
+      unit: '$k',
+    },
+  ],
+  rows: [
+    { step: 'Start ARR', delta: 240 },
+    { step: 'New Deals', delta: 68 },
+    { step: 'Expansion', delta: 34 },
+    { step: 'Contraction', delta: -18 },
+    { step: 'Churn', delta: -26 },
+    { step: 'Reactivation', delta: 14 },
+  ],
+};
+
+export const FUNNEL_CHART_DATASET: TabularDataset = {
+  id: 'sample-funnel-signup-conversion',
+  title: 'Self-serve signup conversion funnel',
+  description:
+    'Sequential onboarding stages showing progressive volume drop-off from site visit to paid conversion.',
+  columns: [
+    { key: 'stage', label: 'Stage', role: 'category', type: 'string' },
+    {
+      key: 'users',
+      label: 'Users',
+      role: 'value',
+      type: 'number',
+      unit: 'users',
+    },
+  ],
+  rows: [
+    { stage: 'Visited Site', users: 10000 },
+    { stage: 'Started Trial', users: 3400 },
+    { stage: 'Created Project', users: 1920 },
+    { stage: 'Invited Team', users: 940 },
+    { stage: 'Converted Paid', users: 420 },
+  ],
+};
+
 export const PILOT_SAMPLE_DATASETS: Record<string, TabularDataset> = {
   'bar-chart': BAR_CHART_DATASET,
   'line-chart': LINE_CHART_DATASET,
@@ -409,14 +793,31 @@ export const CORE_SAMPLE_DATASETS: Record<string, TabularDataset> = {
   heatmap: HEATMAP_DATASET,
 };
 
+export const AVAILABLE_SAMPLE_DATASETS: Record<string, TabularDataset> = {
+  ...CORE_SAMPLE_DATASETS,
+  'column-chart': COLUMN_CHART_DATASET,
+  'grouped-bar-chart': GROUPED_BAR_CHART_DATASET,
+  'bullet-chart': BULLET_CHART_DATASET,
+  'radar-chart': RADAR_CHART_DATASET,
+  'ordered-bar-chart': ORDERED_BAR_CHART_DATASET,
+  'dot-plot': DOT_PLOT_DATASET,
+  'stacked-area-chart': STACKED_AREA_CHART_DATASET,
+  'pie-chart': PIE_CHART_DATASET,
+  'bubble-chart': BUBBLE_CHART_DATASET,
+  'diverging-bar-chart': DIVERGING_BAR_CHART_DATASET,
+  'diverging-stacked-bar-chart': DIVERGING_STACKED_BAR_CHART_DATASET,
+  'waterfall-chart': WATERFALL_CHART_DATASET,
+  'funnel-chart': FUNNEL_CHART_DATASET,
+};
+
 export function getSampleDatasetForChart(
   chartId: string,
 ): TabularDataset | undefined {
-  return Object.hasOwn(CORE_SAMPLE_DATASETS, chartId)
-    ? CORE_SAMPLE_DATASETS[chartId]
+  return Object.hasOwn(AVAILABLE_SAMPLE_DATASETS, chartId)
+    ? AVAILABLE_SAMPLE_DATASETS[chartId]
     : undefined;
 }
 
 export function hasInteractiveChart(chartId: string): boolean {
-  return Object.hasOwn(CORE_SAMPLE_DATASETS, chartId);
+  return Object.hasOwn(AVAILABLE_SAMPLE_DATASETS, chartId);
 }

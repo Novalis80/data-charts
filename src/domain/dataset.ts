@@ -7,7 +7,9 @@ export type ColumnRole =
   | 'numeric-y'
   | 'category-x'
   | 'category-y'
-  | 'group';
+  | 'group'
+  | 'target'
+  | 'size';
 
 export type ColumnValueType = 'string' | 'number' | 'date';
 

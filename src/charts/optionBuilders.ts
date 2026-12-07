@@ -1209,6 +1209,1217 @@ function buildHeatmapOption(
   };
 }
 
+function buildColumnChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories = dataset.rows.map((row) => String(row[categoryCol.key] ?? ''));
+  const values = dataset.rows.map((row) => toFiniteNumber(row[valueCol.key]));
+  const hasNegative = values.some((val) => val !== null && val < 0);
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
+
+  const yAxis = useLog
+    ? {
+        type: 'log',
+        splitNumber: 4,
+      }
+    : {
+        type: 'value',
+        ...(overrides?.forceAxisMin !== undefined
+          ? { min: overrides.forceAxisMin }
+          : hasNegative
+            ? {}
+            : { min: 0 }),
+        splitNumber: 4,
+      };
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 16,
+      right: 16,
+      bottom: 26,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'category',
+      data: categories,
+      axisLabel: {
+        hideOverlap: true,
+        interval: 0,
+        rotate: categories.length > 8 ? 30 : 0,
+      },
+    },
+    yAxis,
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barMaxWidth: 32,
+          data: values,
+          itemStyle: {
+            borderRadius: [4, 4, 0, 0],
+          },
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildGroupedBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const seriesCol = requireColumnByRole(dataset, 'series');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories: string[] = [];
+  const seenCategories = new Set<string>();
+  const seriesNames: string[] = [];
+  const bySeries = new Map<string, Map<string, number>>();
+  let hasNegative = false;
+
+  for (const row of dataset.rows) {
+    const category = String(row[categoryCol.key] ?? '');
+    if (!seenCategories.has(category)) {
+      seenCategories.add(category);
+      categories.push(category);
+    }
+
+    const seriesName = String(row[seriesCol.key] ?? 'Series');
+    if (!bySeries.has(seriesName)) {
+      seriesNames.push(seriesName);
+      bySeries.set(seriesName, new Map());
+    }
+
+    const val = toNumber(row[valueCol.key]);
+    if (val < 0) {
+      hasNegative = true;
+    }
+    bySeries.get(seriesName)!.set(category, val);
+  }
+
+  const series = seriesNames.map((name) => {
+    const valuesByCategory = bySeries.get(name)!;
+    return {
+      name,
+      type: 'bar',
+      barMaxWidth: 20,
+      barGap: '15%',
+      emphasis: { focus: 'series' },
+      itemStyle: {
+        borderRadius: [3, 3, 0, 0],
+      },
+      data: categories.map((cat) => valuesByCategory.get(cat) ?? 0),
+    };
+  });
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 34,
+      right: 16,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 12,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'category',
+      data: categories,
+    },
+    yAxis: {
+      type: 'value',
+      ...(overrides?.forceAxisMin !== undefined
+        ? { min: overrides.forceAxisMin }
+        : hasNegative
+          ? {}
+          : { min: 0 }),
+      splitNumber: 4,
+    },
+    series: applyUniversalTransition(series, overrides),
+  };
+}
+
+function buildBulletChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const targetCol = requireColumnByRole(dataset, 'target');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories: string[] = [];
+  const actuals: number[] = [];
+  const targets: number[] = [];
+  let maxVal = 0;
+
+  for (const row of dataset.rows) {
+    const cat = String(row[categoryCol.key] ?? '');
+    const actual = toNumber(row[valueCol.key]);
+    const target = toNumber(row[targetCol.key]);
+    categories.push(cat);
+    actuals.push(actual);
+    targets.push(target);
+    if (actual > maxVal) maxVal = actual;
+    if (target > maxVal) maxVal = target;
+  }
+
+  const rangeMax =
+    maxVal <= 95 && maxVal >= 50 ? 100 : Math.ceil(maxVal * 1.15) || 100;
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 32,
+      right: 24,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      data: [valueCol.label, targetCol.label],
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 14,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: Array<{ dataIndex?: number }> | { dataIndex?: number }) => {
+        const item = Array.isArray(params) ? params[0] : params;
+        const idx = item?.dataIndex ?? 0;
+        const cat = categories[idx] ?? '';
+        const act = actuals[idx] ?? 0;
+        const tgt = targets[idx] ?? 0;
+        const diff = act - tgt;
+        const diffSign = diff >= 0 ? '+' : '';
+        return [
+          `<b>${cat}</b>`,
+          `${valueCol.label}: <b>${formatNumber(act)}${unitSuffix}</b>`,
+          `${targetCol.label}: <b>${formatNumber(tgt)}${unitSuffix}</b> (${diffSign}${formatNumber(diff)}${unitSuffix})`,
+        ].join('<br/>');
+      },
+    },
+    xAxis: {
+      type: 'value',
+      min: 0,
+      max: rangeMax,
+      splitNumber: 4,
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barWidth: 14,
+          showBackground: true,
+          backgroundStyle: {
+            color: 'rgba(59, 76, 107, 0.35)',
+            borderRadius: [0, 4, 4, 0],
+          },
+          z: 3,
+          itemStyle: {
+            color: '#60A5FA',
+            borderRadius: [0, 3, 3, 0],
+          },
+          data: actuals,
+        },
+        {
+          name: targetCol.label,
+          type: 'scatter',
+          z: 5,
+          symbol: 'rect',
+          symbolSize: [3, 22],
+          itemStyle: {
+            color: '#F8FAFC',
+          },
+          data: targets.map((t, index) => [t, index]),
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildRadarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const seriesCol = requireColumnByRole(dataset, 'series');
+  const valueCol = requireColumnByRole(dataset, 'value');
+
+  const dimensions: string[] = [];
+  const seenDimensions = new Set<string>();
+  const seriesNames: string[] = [];
+  const bySeries = new Map<string, Map<string, number>>();
+  let maxVal = 0;
+
+  for (const row of dataset.rows) {
+    const dim = String(row[categoryCol.key] ?? '');
+    if (!seenDimensions.has(dim)) {
+      seenDimensions.add(dim);
+      dimensions.push(dim);
+    }
+
+    const seriesName = String(row[seriesCol.key] ?? 'Series');
+    if (!bySeries.has(seriesName)) {
+      seriesNames.push(seriesName);
+      bySeries.set(seriesName, new Map());
+    }
+
+    const val = Math.max(0, toNumber(row[valueCol.key]));
+    if (val > maxVal) maxVal = val;
+    bySeries.get(seriesName)!.set(dim, val);
+  }
+
+  const indicatorMax =
+    maxVal <= 100 && maxVal >= 50 ? 100 : Math.ceil(maxVal * 1.15) || 100;
+
+  const spotlightCount = overrides?.spotlightSeriesCount;
+  const useSpotlight =
+    spotlightCount !== undefined && seriesNames.length > spotlightCount;
+
+  const radarData = seriesNames.map((name, index) => {
+    const map = bySeries.get(name)!;
+    const isMuted = useSpotlight && index >= spotlightCount;
+    return {
+      name,
+      value: dimensions.map((dim) => map.get(dim) ?? 0),
+      ...(isMuted
+        ? {
+            lineStyle: { width: 1.2, color: 'rgba(148, 163, 184, 0.28)' },
+            itemStyle: { color: 'rgba(148, 163, 184, 0.35)' },
+            areaStyle: { color: 'rgba(148, 163, 184, 0.04)' },
+          }
+        : {
+            lineStyle: { width: 2.2 },
+            areaStyle: { opacity: 0.16 },
+          }),
+    };
+  });
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    tooltip: {
+      trigger: 'item',
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      type: seriesNames.length > 4 ? 'scroll' : 'plain',
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 12,
+    },
+    radar: {
+      center: ['50%', '55%'],
+      radius: '64%',
+      splitNumber: 4,
+      indicator: dimensions.map((name) => ({ name, max: indicatorMax })),
+      axisName: {
+        color: '#9FB0C7',
+        fontSize: 11,
+      },
+      axisLine: {
+        lineStyle: { color: '#243047' },
+      },
+      splitLine: {
+        lineStyle: { color: '#243047' },
+      },
+      splitArea: {
+        areaStyle: {
+          color: ['rgba(30, 41, 59, 0.28)', 'rgba(15, 22, 38, 0.12)'],
+        },
+      },
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'radar',
+          symbolSize: 5,
+          data: radarData,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildOrderedBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories = dataset.rows.map((row) => String(row[categoryCol.key] ?? ''));
+  const values = dataset.rows.map((row) => toFiniteNumber(row[valueCol.key]));
+  const hasNegative = values.some((val) => val !== null && val < 0);
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
+
+  const xAxis = useLog
+    ? {
+        type: 'log',
+        splitNumber: 4,
+      }
+    : {
+        type: 'value',
+        ...(overrides?.forceAxisMin !== undefined
+          ? { min: overrides.forceAxisMin }
+          : hasNegative
+            ? {}
+            : { min: 0 }),
+        splitNumber: 4,
+      };
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 12,
+      right: 44,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis,
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barMaxWidth: 18,
+          data: values.map((val, index) => ({
+            value: val,
+            itemStyle: {
+              color: index === 0 ? '#60A5FA' : 'rgba(96, 165, 250, 0.72)',
+              borderRadius: [0, 4, 4, 0],
+            },
+          })),
+          label: {
+            show: true,
+            position: 'right',
+            color: '#9FB0C7',
+            fontFamily:
+              '"JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, monospace',
+            fontSize: 10.5,
+          },
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildDotPlotOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories = dataset.rows.map((row) => String(row[categoryCol.key] ?? ''));
+  const values = dataset.rows.map((row) => toFiniteNumber(row[valueCol.key]));
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 14,
+      right: 26,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'line' },
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+      splitLine: {
+        show: true,
+        lineStyle: {
+          color: '#1E293B',
+          type: 'dashed',
+        },
+      },
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'scatter',
+          symbolSize: 11,
+          itemStyle: {
+            color: '#60A5FA',
+            borderColor: '#0F1626',
+            borderWidth: 1.5,
+          },
+          data: values,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildStackedAreaChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const timeCol = requireColumnByRole(dataset, 'time');
+  const seriesCol = requireColumnByRole(dataset, 'series');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const timePoints: string[] = [];
+  const seenTimes = new Set<string>();
+  const seriesNames: string[] = [];
+  const bySeries = new Map<string, Map<string, number>>();
+
+  for (const row of dataset.rows) {
+    const t = String(row[timeCol.key] ?? '');
+    if (!seenTimes.has(t)) {
+      seenTimes.add(t);
+      timePoints.push(t);
+    }
+
+    const name = String(row[seriesCol.key] ?? 'Series');
+    if (!bySeries.has(name)) {
+      seriesNames.push(name);
+      bySeries.set(name, new Map());
+    }
+
+    bySeries.get(name)!.set(t, Math.max(0, toNumber(row[valueCol.key])));
+  }
+
+  const series = seriesNames.map((name) => {
+    const pointMap = bySeries.get(name)!;
+    return {
+      name,
+      type: 'line',
+      stack: 'total',
+      smooth: false,
+      showSymbol: false,
+      lineStyle: { width: 1.8 },
+      areaStyle: { opacity: 0.42 },
+      emphasis: { focus: 'series' },
+      data: timePoints.map((t) => pointMap.get(t) ?? 0),
+    };
+  });
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 34,
+      right: 18,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 12,
+    },
+    tooltip: {
+      trigger: 'axis',
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: timePoints,
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      splitNumber: 4,
+    },
+    series: applyUniversalTransition(series, overrides),
+  };
+}
+
+function buildPieChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const tooltipFormatter =
+    valueCol.unit === '%'
+      ? '{b}: <b>{c}%</b>'
+      : `{b}: <b>{c}${valueCol.unit ? ` ${valueCol.unit}` : ''}</b> ({d}%)`;
+
+  const slices = dataset.rows.map((row) => ({
+    name: String(row[categoryCol.key] ?? ''),
+    value: toNumber(row[valueCol.key]),
+  }));
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    tooltip: {
+      trigger: 'item',
+      formatter: tooltipFormatter,
+    },
+    legend: {
+      orient: 'vertical',
+      type: slices.length > 6 ? 'scroll' : 'plain',
+      right: 6,
+      top: 'middle',
+      icon: 'circle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 10,
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'pie',
+          radius: '72%',
+          center: ['36%', '50%'],
+          startAngle: 90,
+          clockwise: true,
+          avoidLabelOverlap: true,
+          itemStyle: {
+            borderColor: '#0F1626',
+            borderWidth: 2,
+          },
+          label: {
+            show: false,
+          },
+          emphasis: {
+            scale: true,
+            scaleSize: 4,
+          },
+          data: slices,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildBubbleChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const xCol = requireColumnByRole(dataset, 'numeric-x');
+  const yCol = requireColumnByRole(dataset, 'numeric-y');
+  const sizeCol = requireColumnByRole(dataset, 'size');
+  const groupCol = getColumnByRole(dataset, 'group');
+  const categoryCol = getColumnByRole(dataset, 'category');
+
+  const xUnit = xCol.unit ? ` ${xCol.unit}` : '';
+  const yUnit = yCol.unit ? ` ${yCol.unit}` : '';
+  const sizeUnit = sizeCol.unit ? ` ${sizeCol.unit}` : '';
+  const useLog = Boolean(overrides?.logScale && canUseLogScale(dataset));
+
+  const validSqrtSizes: number[] = [];
+  for (const row of dataset.rows) {
+    const s = toFiniteNumber(row[sizeCol.key]);
+    if (s !== null && s > 0) {
+      validSqrtSizes.push(Math.sqrt(s));
+    }
+  }
+
+  const sqrtMin = validSqrtSizes.length > 0 ? Math.min(...validSqrtSizes) : 0;
+  const sqrtMax = validSqrtSizes.length > 0 ? Math.max(...validSqrtSizes) : 0;
+  const span = sqrtMax - sqrtMin;
+  const minPx = 10;
+  const maxPx = 40;
+
+  const computeBubbleDiameter = (val: unknown): number => {
+    const raw = Array.isArray(val) ? Number(val[2]) : Number(val);
+    const safe = Number.isFinite(raw) ? Math.max(0, raw) : 0;
+    if (safe <= 0 || span <= 0) {
+      return minPx;
+    }
+    const normalized = Math.max(
+      0,
+      Math.min(1, (Math.sqrt(safe) - sqrtMin) / span),
+    );
+    return minPx + normalized * (maxPx - minPx);
+  };
+
+  type BubbleTuple = [number, number, number, string];
+  let series: Array<Record<string, unknown>>;
+
+  if (groupCol) {
+    const groupOrder: string[] = [];
+    const grouped = new Map<string, BubbleTuple[]>();
+
+    for (const row of dataset.rows) {
+      const x = toFiniteNumber(row[xCol.key]);
+      const y = toFiniteNumber(row[yCol.key]);
+      const s = toFiniteNumber(row[sizeCol.key]);
+      if (x === null || y === null || s === null) continue;
+      const groupName = String(row[groupCol.key] ?? 'Other');
+      const label = categoryCol ? String(row[categoryCol.key] ?? groupName) : groupName;
+      if (!grouped.has(groupName)) {
+        groupOrder.push(groupName);
+        grouped.set(groupName, []);
+      }
+      grouped.get(groupName)!.push([x, y, s, label]);
+    }
+
+    series = groupOrder.map((groupName) => ({
+      name: groupName,
+      type: 'scatter',
+      symbolSize: computeBubbleDiameter,
+      itemStyle: { opacity: 0.78 },
+      data: grouped.get(groupName)!,
+    }));
+  } else {
+    const points: BubbleTuple[] = [];
+    for (const row of dataset.rows) {
+      const x = toFiniteNumber(row[xCol.key]);
+      const y = toFiniteNumber(row[yCol.key]);
+      const s = toFiniteNumber(row[sizeCol.key]);
+      if (x === null || y === null || s === null) continue;
+      const label = categoryCol ? String(row[categoryCol.key] ?? '') : '';
+      points.push([x, y, s, label]);
+    }
+
+    series = [
+      {
+        name: `${xCol.label} vs. ${yCol.label}`,
+        type: 'scatter',
+        symbolSize: computeBubbleDiameter,
+        itemStyle: { opacity: 0.78 },
+        data: points,
+      },
+    ];
+  }
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: series.length > 1 ? 34 : 18,
+      right: 22,
+      bottom: 26,
+      left: 14,
+      containLabel: true,
+    },
+    legend:
+      series.length > 1
+        ? {
+            top: 0,
+            left: 0,
+            icon: 'circle',
+            itemWidth: 8,
+            itemHeight: 8,
+            itemGap: 12,
+          }
+        : undefined,
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { seriesName?: string; value?: BubbleTuple }) => {
+        const [xVal, yVal, sVal, label] = params.value ?? [0, 0, 0, ''];
+        const title = label || params.seriesName || '';
+        const header = title ? `<b>${title}</b><br/>` : '';
+        return [
+          `${header}${xCol.label}: ${formatNumber(xVal)}${xUnit}`,
+          `${yCol.label}: ${formatNumber(yVal)}${yUnit}`,
+          `${sizeCol.label}: ${formatNumber(sVal)}${sizeUnit}`,
+        ].join('<br/>');
+      },
+    },
+    xAxis: {
+      type: 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    yAxis: {
+      type: useLog ? 'log' : 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    series: applyUniversalTransition(series, overrides),
+  };
+}
+
+function buildDivergingBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories = dataset.rows.map((row) => String(row[categoryCol.key] ?? ''));
+  const data = dataset.rows.map((row) => {
+    const val = toNumber(row[valueCol.key]);
+    const isPositive = val >= 0;
+    return {
+      value: val,
+      itemStyle: {
+        color: isPositive ? '#34D399' : '#FB7185',
+        borderRadius: isPositive ? [0, 4, 4, 0] : [4, 0, 0, 4],
+      },
+    };
+  });
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 14,
+      right: 24,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (val: unknown) => {
+        const num = Number(val);
+        const prefix = Number.isFinite(num) && num > 0 ? '+' : '';
+        return `${prefix}${String(val)}${unitSuffix}`;
+      },
+    },
+    xAxis: {
+      type: 'value',
+      splitNumber: 4,
+      axisLine: {
+        show: true,
+        lineStyle: { color: '#3B4C6B' },
+      },
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'bar',
+          barMaxWidth: 18,
+          data,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildDivergingStackedBarChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const seriesCol = requireColumnByRole(dataset, 'series');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? valueCol.unit : '';
+
+  const categories: string[] = [];
+  const seenCategories = new Set<string>();
+  const seriesNames: string[] = [];
+  const bySeries = new Map<string, Map<string, number>>();
+
+  for (const row of dataset.rows) {
+    const cat = String(row[categoryCol.key] ?? '');
+    if (!seenCategories.has(cat)) {
+      seenCategories.add(cat);
+      categories.push(cat);
+    }
+
+    const name = String(row[seriesCol.key] ?? 'Series');
+    if (!bySeries.has(name)) {
+      seriesNames.push(name);
+      bySeries.set(name, new Map());
+    }
+
+    bySeries.get(name)!.set(cat, Math.abs(toNumber(row[valueCol.key])));
+  }
+
+  const divergingPalette = [
+    '#FB7185',
+    'rgba(251, 113, 133, 0.56)',
+    '#64748B',
+    'rgba(52, 211, 153, 0.62)',
+    '#34D399',
+  ];
+
+  const getColorForIndex = (idx: number, total: number): string => {
+    if (total === 5) return divergingPalette[idx] ?? '#60A5FA';
+    const mid = Math.floor(total / 2);
+    if (total % 2 === 1 && idx === mid) return '#64748B';
+    return idx < mid ? '#FB7185' : '#34D399';
+  };
+
+  const count = seriesNames.length;
+  const mid = Math.floor(count / 2);
+  const hasNeutralMiddle = count % 2 === 1 && count >= 3;
+  const series: Array<Record<string, unknown>> = [];
+
+  if (hasNeutralMiddle) {
+    const neutralName = seriesNames[mid];
+    const neutralMap = bySeries.get(neutralName)!;
+    // Left half of neutral anchored at 0, then negative levels stacked outward left
+    series.push({
+      name: neutralName,
+      type: 'bar',
+      stack: 'diverging',
+      barMaxWidth: 22,
+      itemStyle: { color: getColorForIndex(mid, count) },
+      data: categories.map((cat) => -(neutralMap.get(cat) ?? 0) / 2),
+    });
+    for (let i = mid - 1; i >= 0; i--) {
+      const name = seriesNames[i];
+      const map = bySeries.get(name)!;
+      series.push({
+        name,
+        type: 'bar',
+        stack: 'diverging',
+        barMaxWidth: 22,
+        itemStyle: { color: getColorForIndex(i, count) },
+        data: categories.map((cat) => -(map.get(cat) ?? 0)),
+      });
+    }
+    // Right half of neutral anchored at 0, then positive levels stacked outward right
+    series.push({
+      name: neutralName,
+      type: 'bar',
+      stack: 'diverging',
+      barMaxWidth: 22,
+      itemStyle: { color: getColorForIndex(mid, count) },
+      data: categories.map((cat) => (neutralMap.get(cat) ?? 0) / 2),
+    });
+    for (let i = mid + 1; i < count; i++) {
+      const name = seriesNames[i];
+      const map = bySeries.get(name)!;
+      series.push({
+        name,
+        type: 'bar',
+        stack: 'diverging',
+        barMaxWidth: 22,
+        itemStyle: { color: getColorForIndex(i, count) },
+        data: categories.map((cat) => map.get(cat) ?? 0),
+      });
+    }
+  } else {
+    for (let i = mid - 1; i >= 0; i--) {
+      const name = seriesNames[i];
+      const map = bySeries.get(name)!;
+      series.push({
+        name,
+        type: 'bar',
+        stack: 'diverging',
+        barMaxWidth: 22,
+        itemStyle: { color: getColorForIndex(i, count) },
+        data: categories.map((cat) => -(map.get(cat) ?? 0)),
+      });
+    }
+    for (let i = mid; i < count; i++) {
+      const name = seriesNames[i];
+      const map = bySeries.get(name)!;
+      series.push({
+        name,
+        type: 'bar',
+        stack: 'diverging',
+        barMaxWidth: 22,
+        itemStyle: { color: getColorForIndex(i, count) },
+        data: categories.map((cat) => map.get(cat) ?? 0),
+      });
+    }
+  }
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 34,
+      right: 18,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      data: seriesNames,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 10,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: Array<{ dataIndex?: number }> | { dataIndex?: number }) => {
+        const item = Array.isArray(params) ? params[0] : params;
+        const idx = item?.dataIndex ?? 0;
+        const cat = categories[idx] ?? '';
+        const lines = [`<b>${cat}</b>`];
+        for (const name of seriesNames) {
+          const val = bySeries.get(name)?.get(cat) ?? 0;
+          lines.push(`${name}: <b>${formatNumber(val)}${unitSuffix}</b>`);
+        }
+        return lines.join('<br/>');
+      },
+    },
+    xAxis: {
+      type: 'value',
+      splitNumber: 4,
+      axisLabel: {
+        formatter: (val: number) => `${Math.abs(val)}${unitSuffix}`,
+      },
+    },
+    yAxis: {
+      type: 'category',
+      inverse: true,
+      data: categories,
+    },
+    series: applyUniversalTransition(series, overrides),
+  };
+}
+
+function buildWaterfallChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories: string[] = [];
+  const assistData: number[] = [];
+  const barItems: Array<{ value: number; itemStyle: { color: string; borderRadius: number } }> = [];
+  const deltas: number[] = [];
+  const runningTotals: number[] = [];
+
+  let running = 0;
+  for (let i = 0; i < dataset.rows.length; i++) {
+    const row = dataset.rows[i];
+    const cat = String(row[categoryCol.key] ?? '');
+    const d = toNumber(row[valueCol.key]);
+    const prev = running;
+    const next = prev + d;
+    running = next;
+
+    const low = Math.min(prev, next);
+    const high = Math.max(prev, next);
+
+    let assist: number;
+    let bar: number;
+    if (low >= 0) {
+      assist = low;
+      bar = high - low;
+    } else if (high <= 0) {
+      assist = high;
+      bar = -(high - low);
+    } else {
+      assist = 0;
+      bar = d >= 0 ? high : low;
+    }
+
+    const color = i === 0 ? '#60A5FA' : d >= 0 ? '#34D399' : '#FB7185';
+
+    categories.push(cat);
+    assistData.push(assist);
+    barItems.push({
+      value: bar,
+      itemStyle: { color, borderRadius: 4 },
+    });
+    deltas.push(d);
+    runningTotals.push(running);
+  }
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    grid: {
+      top: 18,
+      right: 18,
+      bottom: 26,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (params: Array<{ dataIndex?: number }> | { dataIndex?: number }) => {
+        const item = Array.isArray(params) ? params[0] : params;
+        const idx = item?.dataIndex ?? 0;
+        const cat = categories[idx] ?? '';
+        const d = deltas[idx] ?? 0;
+        const total = runningTotals[idx] ?? 0;
+        const sign = idx > 0 && d > 0 ? '+' : '';
+        return [
+          `<b>${cat}</b>`,
+          `Step: <b>${sign}${formatNumber(d)}${unitSuffix}</b>`,
+          `Running total: <b>${formatNumber(total)}${unitSuffix}</b>`,
+        ].join('<br/>');
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: categories,
+    },
+    yAxis: {
+      type: 'value',
+      splitNumber: 4,
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: 'Assist',
+          type: 'bar',
+          stack: 'waterfall',
+          silent: true,
+          itemStyle: {
+            color: 'transparent',
+            borderColor: 'transparent',
+          },
+          emphasis: { disabled: true },
+          data: assistData,
+        },
+        {
+          name: valueCol.label,
+          type: 'bar',
+          stack: 'waterfall',
+          barMaxWidth: 34,
+          data: barItems,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
+function buildFunnelChartOption(
+  dataset: TabularDataset,
+  overrides?: ChartBuildOverrides,
+): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const stages = dataset.rows.map((row) => ({
+    name: String(row[categoryCol.key] ?? ''),
+    value: Math.max(0, toNumber(row[valueCol.key])),
+  }));
+
+  const firstVal = stages[0]?.value ?? 0;
+
+  return {
+    aria: { enabled: true },
+    ...getAnimationConfig(overrides),
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { name?: string; value?: number }) => {
+        const val = Number(params.value ?? 0);
+        const pct = firstVal > 0 ? Math.round((val / firstVal) * 1000) / 10 : 0;
+        return `<b>${params.name ?? ''}</b><br/>${formatNumber(val)}${unitSuffix} (${pct}% of top)`;
+      },
+    },
+    series: applyUniversalTransition(
+      [
+        {
+          name: valueCol.label,
+          type: 'funnel',
+          sort: 'none',
+          left: '14%',
+          right: '14%',
+          top: 14,
+          bottom: 14,
+          minSize: '18%',
+          maxSize: '100%',
+          gap: 4,
+          label: {
+            show: true,
+            position: 'inside',
+            color: '#F8FAFC',
+            fontSize: 11.5,
+            formatter: '{b}',
+          },
+          itemStyle: {
+            borderColor: '#0F1626',
+            borderWidth: 2,
+            borderRadius: 4,
+          },
+          data: stages,
+        },
+      ],
+      overrides,
+    ),
+  };
+}
+
 type OptionBuilder = (
   dataset: TabularDataset,
   overrides?: ChartBuildOverrides,
@@ -1216,15 +2427,28 @@ type OptionBuilder = (
 
 const OPTION_BUILDERS: Record<string, OptionBuilder> = {
   'bar-chart': buildBarChartOption,
+  'column-chart': buildColumnChartOption,
+  'grouped-bar-chart': buildGroupedBarChartOption,
+  'bullet-chart': buildBulletChartOption,
+  'radar-chart': buildRadarChartOption,
+  'ordered-bar-chart': buildOrderedBarChartOption,
+  'dot-plot': buildDotPlotOption,
   'line-chart': buildLineChartOption,
   'donut-chart': buildDonutChartOption,
+  'pie-chart': buildPieChartOption,
   'area-chart': buildAreaChartOption,
+  'stacked-area-chart': buildStackedAreaChartOption,
   'stacked-bar-chart': buildStackedBarChartOption,
   treemap: buildTreemapOption,
   histogram: buildHistogramOption,
   'box-plot': buildBoxPlotOption,
   scatterplot: buildScatterplotOption,
+  'bubble-chart': buildBubbleChartOption,
   heatmap: buildHeatmapOption,
+  'diverging-bar-chart': buildDivergingBarChartOption,
+  'diverging-stacked-bar-chart': buildDivergingStackedBarChartOption,
+  'waterfall-chart': buildWaterfallChartOption,
+  'funnel-chart': buildFunnelChartOption,
 };
 
 export function buildChartOption(

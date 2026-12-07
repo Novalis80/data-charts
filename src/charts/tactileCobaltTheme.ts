@@ -2,9 +2,11 @@ import * as echarts from 'echarts/core';
 import {
   BarChart,
   BoxplotChart,
+  FunnelChart,
   HeatmapChart,
   LineChart,
   PieChart,
+  RadarChart,
   ScatterChart,
   TreemapChart,
 } from 'echarts/charts';
@@ -12,6 +14,7 @@ import {
   AriaComponent,
   GridComponent,
   LegendComponent,
+  RadarComponent,
   TooltipComponent,
   VisualMapComponent,
 } from 'echarts/components';
@@ -115,12 +118,15 @@ export function ensureEChartsInitialized(): typeof echarts {
     echarts.use([
       BarChart,
       BoxplotChart,
+      FunnelChart,
       HeatmapChart,
       LineChart,
       PieChart,
+      RadarChart,
       ScatterChart,
       TreemapChart,
       GridComponent,
+      RadarComponent,
       TooltipComponent,
       LegendComponent,
       VisualMapComponent,
