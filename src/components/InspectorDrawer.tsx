@@ -663,35 +663,43 @@ export function InspectorDrawer({
               </div>
 
               {briefTab === 'rules' && (
-                <div className="flex flex-col gap-1.5">
-                  {chart.dos.map((item) => (
-                    <div
-                      key={item}
-                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-rec-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-primary)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="font-bold text-[var(--status-rec-text)] leading-[1.35]"
-                      >
-                        ✓
-                      </span>
-                      <span>{item}</span>
-                    </div>
-                  ))}
-                  {chart.donts.map((item) => (
-                    <div
-                      key={item}
-                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-not-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-secondary)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="font-bold text-[var(--status-not-text)] leading-[1.35]"
-                      >
-                        ✕
-                      </span>
-                      <span>{item}</span>
-                    </div>
-                  ))}
+                <div className="flex flex-col gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 text-[12.5px] text-[var(--text-secondary)]">
+                  <div>
+                    <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--status-rec-text)] mb-1.5">
+                      Do
+                    </h3>
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+                      {chart.dos.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--status-rec-text)] font-bold"
+                          >
+                            ✓
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="border-t border-[var(--border-subtle)] pt-2.5">
+                    <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--status-not-text)] mb-1.5">
+                      Don&apos;t
+                    </h3>
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+                      {chart.donts.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--status-not-text)] font-bold"
+                          >
+                            ✕
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               )}
 
@@ -737,21 +745,25 @@ export function InspectorDrawer({
               )}
 
               {briefTab === 'mistakes' && (
-                <div className="flex flex-col gap-1.5">
-                  {chart.commonMistakes.map((item) => (
-                    <div
-                      key={item}
-                      className="grid grid-cols-[18px_1fr] gap-2 items-start rounded-[9px] bg-[var(--bg-chart-well)] border-l-[2.5px] border-l-[var(--status-cond-text)] px-2.5 py-2 text-[12.5px] text-[var(--text-secondary)]"
-                    >
-                      <span
-                        aria-hidden="true"
-                        className="font-bold text-[var(--status-cond-text)] leading-[1.35]"
-                      >
-                        !
-                      </span>
-                      <span>{item}</span>
-                    </div>
-                  ))}
+                <div className="flex flex-col gap-3 rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 text-[12.5px] text-[var(--text-secondary)]">
+                  <div>
+                    <h3 className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--status-cond-text)] mb-1.5">
+                      Common Mistakes
+                    </h3>
+                    <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+                      {chart.commonMistakes.map((item) => (
+                        <li key={item} className="flex gap-1.5">
+                          <span
+                            aria-hidden="true"
+                            className="text-[var(--status-cond-text)] font-bold"
+                          >
+                            !
+                          </span>
+                          <span>{item}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
                 </div>
               )}
             </div>
