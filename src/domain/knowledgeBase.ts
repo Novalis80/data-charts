@@ -28,6 +28,10 @@ export function getPilotCharts(): ChartDefinition[] {
   return knowledgeBase.charts.filter((chart) => chart.isPilot);
 }
 
+export function getPhase1CoreCharts(): ChartDefinition[] {
+  return knowledgeBase.charts.filter((chart) => chart.phase === 1);
+}
+
 export function getChartById(id: string): ChartDefinition | undefined {
   return chartMap.get(id);
 }

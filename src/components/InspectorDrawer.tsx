@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { EChartCanvas } from '../charts/EChartCanvas';
 import { buildChartOption } from '../charts/optionBuilders';
-import { getSampleDatasetForChart } from '../data/sampleDatasets';
+import {
+  getSampleDatasetForChart,
+  hasInteractiveChart,
+} from '../data/sampleDatasets';
 import { getChartById, getIntentLabel } from '../domain/knowledgeBase';
 import type {
   ChartDefinition,
@@ -348,7 +351,7 @@ export function InspectorDrawer({
               </h3>
               <div className="flex flex-col gap-2">
                 {semanticLinks.map((link) => {
-                  const isPilot = link.target.isPilot;
+                  const isInteractive = hasInteractiveChart(link.target.id);
                   const content = (
                     <>
                       <div className="w-[68px] h-[40px] rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] px-[5px] py-1 flex items-center justify-center shrink-0">
@@ -359,7 +362,7 @@ export function InspectorDrawer({
                           <span className="text-[10.5px] font-mono uppercase tracking-[0.04em] text-[var(--text-muted)]">
                             {link.relationLabel}
                           </span>
-                          {!isPilot && (
+                          {!isInteractive && (
                             <span className="rounded-full border border-[var(--border-subtle)] bg-[var(--bg-surface)] px-1.5 py-0.2 text-[10px] font-mono text-[var(--text-muted)]">
                               Planned
                             </span>
@@ -367,7 +370,7 @@ export function InspectorDrawer({
                         </div>
                         <strong
                           className={`block text-[13px] font-semibold mt-0.5 ${
-                            isPilot
+                            isInteractive
                               ? 'text-[var(--accent-text)]'
                               : 'text-[var(--text-primary)]'
                           }`}
@@ -378,7 +381,7 @@ export function InspectorDrawer({
                           {link.note}
                         </span>
                       </div>
-                      {isPilot ? (
+                      {isInteractive ? (
                         <span
                           aria-hidden="true"
                           className="text-[var(--accent-text)] text-[14px] shrink-0"
@@ -391,7 +394,7 @@ export function InspectorDrawer({
                     </>
                   );
 
-                  if (isPilot) {
+                  if (isInteractive) {
                     return (
                       <button
                         key={link.key}

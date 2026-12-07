@@ -360,6 +360,123 @@ export function ChartMiniSvg({ chartId, className = '' }: ChartMiniSvgProps) {
         </svg>
       );
 
+    case 'box-plot':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="20" y1="92" x2="222" y2="92" stroke="var(--chart-axis)" />
+          {[
+            { x: 56, top: 24, q3: 38, med: 52, q1: 68, bot: 82, out: 14, c: 'var(--c1)' },
+            { x: 120, top: 30, q3: 46, med: 58, q1: 74, bot: 86, out: null, c: 'var(--c2)' },
+            { x: 184, top: 18, q3: 32, med: 44, q1: 60, bot: 76, out: 88, c: 'var(--c3)' },
+          ].map((b) => (
+            <g key={b.x}>
+              <line x1={b.x} y1={b.top} x2={b.x} y2={b.bot} stroke={b.c} strokeWidth="1.6" />
+              <line x1={b.x - 9} y1={b.top} x2={b.x + 9} y2={b.top} stroke={b.c} strokeWidth="1.6" />
+              <line x1={b.x - 9} y1={b.bot} x2={b.x + 9} y2={b.bot} stroke={b.c} strokeWidth="1.6" />
+              <rect
+                x={b.x - 15}
+                y={b.q3}
+                width="30"
+                height={b.q1 - b.q3}
+                rx="3"
+                fill={b.c}
+                fillOpacity="0.24"
+                stroke={b.c}
+                strokeWidth="1.6"
+              />
+              <line
+                x1={b.x - 15}
+                y1={b.med}
+                x2={b.x + 15}
+                y2={b.med}
+                stroke="var(--text-primary)"
+                strokeWidth="2"
+              />
+              {b.out !== null && <circle cx={b.x} cy={b.out} r="3" fill="var(--c4)" />}
+            </g>
+          ))}
+        </svg>
+      );
+
+    case 'scatterplot':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="24" y1="92" x2="224" y2="92" stroke="var(--chart-axis)" />
+          <line x1="24" y1="14" x2="24" y2="92" stroke="var(--chart-axis)" />
+          <line
+            x1="34"
+            y1="82"
+            x2="212"
+            y2="24"
+            stroke="var(--text-muted)"
+            strokeDasharray="3 4"
+            strokeOpacity="0.5"
+          />
+          {(
+            [
+              [42, 80, 'var(--c1)'],
+              [56, 74, 'var(--c1)'],
+              [64, 68, 'var(--c1)'],
+              [78, 72, 'var(--c1)'],
+              [92, 62, 'var(--c1)'],
+              [108, 54, 'var(--c2)'],
+              [118, 58, 'var(--c2)'],
+              [132, 48, 'var(--c2)'],
+              [148, 44, 'var(--c2)'],
+              [160, 36, 'var(--c2)'],
+              [178, 34, 'var(--c3)'],
+              [192, 26, 'var(--c3)'],
+              [206, 22, 'var(--c3)'],
+              [142, 76, 'var(--c4)'],
+            ] as const
+          ).map(([x, y, c]) => (
+            <circle key={`${x}-${y}`} cx={x} cy={y} r="4" fill={c} fillOpacity="0.82" />
+          ))}
+        </svg>
+      );
+
+    case 'heatmap': {
+      const heatmapOps = [
+        [0.15, 0.35, 0.65, 0.85, 0.45, 0.2],
+        [0.25, 0.55, 0.95, 0.78, 0.6, 0.3],
+        [0.4, 0.7, 0.5, 0.35, 0.88, 0.72],
+        [0.18, 0.28, 0.42, 0.62, 0.92, 0.8],
+      ];
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          {heatmapOps.map((row, r) =>
+            row.map((op, c) => (
+              <rect
+                key={`${r}-${c}`}
+                x={26 + c * 32}
+                y={14 + r * 21}
+                width="28"
+                height="17"
+                rx="3.5"
+                fill="var(--c1)"
+                fillOpacity={op}
+              />
+            )),
+          )}
+        </svg>
+      );
+    }
+
     case 'column-chart':
       return (
         <svg

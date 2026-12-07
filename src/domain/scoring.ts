@@ -14,6 +14,25 @@ export const CATEGORY_BUCKET_COUNTS: Record<CategoryBucket, number> = {
   many: 20,
 };
 
+const SINGLE_SERIES_BUCKET_COUNTS: Record<CategoryBucket, number> = {
+  few: 1,
+  medium: 4,
+  many: 8,
+};
+
+function isSingleSeriesChart(chart: ChartDefinition): boolean {
+  if (chart.dataRequirements.supportsMultipleSeries) {
+    return false;
+  }
+  const hasTooManySeries = chart.decisionRules.warnings.some(
+    (warning) => warning.trigger === 'too-many-series',
+  );
+  const hasTooManyCategories = chart.decisionRules.warnings.some(
+    (warning) => warning.trigger === 'too-many-categories',
+  );
+  return hasTooManySeries && !hasTooManyCategories;
+}
+
 export const DEFAULT_FILTER_STATE: DecisionFilterState = {
   intent: 'all',
   categoryBucket: 'few',
@@ -55,7 +74,9 @@ export function evaluateChart(
   catalogIndex = 0,
 ): ChartEvaluation {
   const warnings: ChartWarning[] = [];
-  const categoryCount = CATEGORY_BUCKET_COUNTS[filters.categoryBucket];
+  const categoryCount = isSingleSeriesChart(chart)
+    ? SINGLE_SERIES_BUCKET_COUNTS[filters.categoryBucket]
+    : CATEGORY_BUCKET_COUNTS[filters.categoryBucket];
 
   // 1. Communicative intent match
   if (filters.intent !== 'all') {
@@ -180,6 +201,21 @@ export function evaluateChart(
             trigger: 'too-many-categories',
             severity: 'conditional',
             message: `More than ${idealCategories.max} categories start to crowd a ${chart.name.toLowerCase()}. Consider grouping or Top-N filtering.`,
+          },
+    );
+  } else if (
+    idealCategories.min !== null &&
+    categoryCount < idealCategories.min
+  ) {
+    const configured = findWarning(chart, ['too-few-categories']);
+    warnings.push(
+      configured
+        ? { ...configured, severity: 'conditional' }
+        : {
+            trigger: 'too-few-categories',
+            severity: 'conditional',
+            message: `With fewer than ${idealCategories.min} categories, a simpler chart like a bar chart is easier to compare.`,
+            suggestChartId: 'bar-chart',
           },
     );
   }

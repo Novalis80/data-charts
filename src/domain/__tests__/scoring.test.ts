@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   getChartById,
   getIntents,
+  getPhase1CoreCharts,
   getPilotCharts,
 } from '../knowledgeBase';
 import {
@@ -20,6 +21,25 @@ describe('Knowledge Base Loader', () => {
       'line-chart',
       'donut-chart',
     ]);
+  });
+
+  it('S2-01: loads all 10 Phase 1 core charts while keeping getPilotCharts() intact', () => {
+    const coreCharts = getPhase1CoreCharts();
+    expect(coreCharts).toHaveLength(10);
+    expect(coreCharts.map((c) => c.id)).toEqual([
+      'bar-chart',
+      'line-chart',
+      'area-chart',
+      'donut-chart',
+      'stacked-bar-chart',
+      'treemap',
+      'histogram',
+      'box-plot',
+      'scatterplot',
+      'heatmap',
+    ]);
+    expect(coreCharts.every((c) => c.phase === 1)).toBe(true);
+    expect(getPilotCharts()).toHaveLength(3);
   });
 
   it('resolves pilot, non-pilot, and unknown chart IDs safely (SC-08)', () => {
@@ -227,6 +247,138 @@ describe('Decision Scoring Engine', () => {
     for (const item of results) {
       expect(item.status).toBe('not-recommended');
       expect(item.primaryReason.length).toBeGreaterThan(10);
+    }
+  });
+
+  it('S2-02: marks treemap conditional with too-few-categories on few and recommended on medium', () => {
+    const treemap = getChartById('treemap')!;
+
+    const few = evaluateChart(treemap, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'few',
+    });
+    expect(few.status).toBe('conditional');
+    expect(few.warnings.some((w) => w.trigger === 'too-few-categories')).toBe(
+      true,
+    );
+
+    const medium = evaluateChart(treemap, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'medium',
+    });
+    expect(medium.status).toBe('recommended');
+    expect(medium.warnings).toHaveLength(0);
+
+    const treemapNullMin: ChartDefinition = {
+      ...treemap,
+      decisionRules: {
+        ...treemap.decisionRules,
+        idealCategories: { min: null, max: 60 },
+      },
+    };
+    expect(
+      evaluateChart(treemapNullMin, {
+        ...DEFAULT_FILTER_STATE,
+        categoryBucket: 'few',
+      }).status,
+    ).toBe('recommended');
+  });
+
+  it('S2-03: handles single-series bucket counts for area-chart and histogram without affecting bar/donut', () => {
+    const areaChart = getChartById('area-chart')!;
+    const histogram = getChartById('histogram')!;
+
+    const areaFew = evaluateChart(areaChart, {
+      ...DEFAULT_FILTER_STATE,
+      timeAxis: 'regular',
+      categoryBucket: 'few',
+    });
+    expect(areaFew.status).toBe('recommended');
+    expect(areaFew.warnings).toHaveLength(0);
+
+    const areaMedium = evaluateChart(areaChart, {
+      ...DEFAULT_FILTER_STATE,
+      timeAxis: 'regular',
+      categoryBucket: 'medium',
+    });
+    expect(areaMedium.status).toBe('not-recommended');
+    expect(
+      areaMedium.warnings.some((w) => w.trigger === 'too-many-series'),
+    ).toBe(true);
+
+    const histFew = evaluateChart(histogram, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'few',
+    });
+    expect(histFew.status).toBe('recommended');
+    expect(histFew.warnings).toHaveLength(0);
+
+    const histMedium = evaluateChart(histogram, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'medium',
+    });
+    expect(histMedium.status).toBe('not-recommended');
+    expect(
+      histMedium.warnings.some((w) => w.trigger === 'too-many-series'),
+    ).toBe(true);
+
+    // Bar & donut thresholds remain unchanged
+    expect(
+      evaluateChart(barChart, { ...DEFAULT_FILTER_STATE, categoryBucket: 'medium' })
+        .status,
+    ).toBe('recommended');
+    expect(
+      evaluateChart(donutChart, {
+        ...DEFAULT_FILTER_STATE,
+        categoryBucket: 'medium',
+      }).status,
+    ).toBe('not-recommended');
+  });
+
+  it('S2-04: evaluates negative values accurately across all 7 new Phase 1 core charts', () => {
+    const treemap = getChartById('treemap')!;
+    const areaChart = getChartById('area-chart')!;
+    const stackedBar = getChartById('stacked-bar-chart')!;
+    const histogram = getChartById('histogram')!;
+    const boxPlot = getChartById('box-plot')!;
+    const scatterplot = getChartById('scatterplot')!;
+    const heatmap = getChartById('heatmap')!;
+
+    const treemapNeg = evaluateChart(treemap, {
+      ...DEFAULT_FILTER_STATE,
+      categoryBucket: 'medium',
+      hasNegativeValues: true,
+    });
+    expect(treemapNeg.status).toBe('not-recommended');
+    expect(
+      treemapNeg.warnings.some((w) => w.trigger === 'negative-values'),
+    ).toBe(true);
+
+    const areaNeg = evaluateChart(areaChart, {
+      ...DEFAULT_FILTER_STATE,
+      timeAxis: 'regular',
+      hasNegativeValues: true,
+    });
+    expect(areaNeg.status).toBe('conditional');
+    expect(areaNeg.warnings.some((w) => w.trigger === 'negative-values')).toBe(
+      true,
+    );
+
+    const stackedNeg = evaluateChart(stackedBar, {
+      ...DEFAULT_FILTER_STATE,
+      hasNegativeValues: true,
+    });
+    expect(stackedNeg.status).toBe('conditional');
+    expect(
+      stackedNeg.warnings.some((w) => w.trigger === 'negative-values'),
+    ).toBe(true);
+
+    for (const chart of [histogram, boxPlot, scatterplot, heatmap]) {
+      const res = evaluateChart(chart, {
+        ...DEFAULT_FILTER_STATE,
+        hasNegativeValues: true,
+      });
+      expect(res.status).toBe('recommended');
     }
   });
 });

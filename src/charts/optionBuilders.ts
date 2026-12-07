@@ -231,20 +231,828 @@ function buildDonutChartOption(dataset: TabularDataset): EChartsCoreOption {
   };
 }
 
+function toFiniteNumber(
+  raw: string | number | null | undefined,
+): number | null {
+  if (typeof raw === 'number' && Number.isFinite(raw)) {
+    return raw;
+  }
+  if (typeof raw === 'string' && raw.trim() !== '') {
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed)) {
+      return parsed;
+    }
+  }
+  return null;
+}
+
+function formatNumber(value: number): string {
+  if (Number.isInteger(value)) {
+    return String(value);
+  }
+  return Number(value.toFixed(1)).toString();
+}
+
+function buildAreaChartOption(dataset: TabularDataset): EChartsCoreOption {
+  const timeCol = requireColumnByRole(dataset, 'time');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const seriesCol = getColumnByRole(dataset, 'series');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const timePoints: string[] = [];
+  const seenTimes = new Set<string>();
+  const allValues: number[] = [];
+
+  for (const row of dataset.rows) {
+    const t = String(row[timeCol.key] ?? '');
+    if (!seenTimes.has(t)) {
+      seenTimes.add(t);
+      timePoints.push(t);
+    }
+    const num = toFiniteNumber(row[valueCol.key]);
+    if (num !== null) {
+      allValues.push(num);
+    }
+  }
+
+  const hasNegative = allValues.some((val) => val < 0);
+  let series: Array<Record<string, unknown>>;
+
+  if (seriesCol) {
+    const seriesNames: string[] = [];
+    const bySeries = new Map<string, Map<string, number | null>>();
+
+    for (const row of dataset.rows) {
+      const name = String(row[seriesCol.key] ?? 'Series');
+      if (!bySeries.has(name)) {
+        seriesNames.push(name);
+        bySeries.set(name, new Map());
+      }
+      const t = String(row[timeCol.key] ?? '');
+      bySeries.get(name)!.set(t, toFiniteNumber(row[valueCol.key]));
+    }
+
+    series = seriesNames.map((name) => {
+      const pointMap = bySeries.get(name)!;
+      return {
+        name,
+        type: 'line',
+        smooth: false,
+        showSymbol: true,
+        symbolSize: 5,
+        lineStyle: { width: 2.2 },
+        areaStyle: { opacity: 0.24 },
+        data: timePoints.map((t) => pointMap.get(t) ?? null),
+      };
+    });
+  } else {
+    const pointMap = new Map<string, number | null>();
+    for (const row of dataset.rows) {
+      const t = String(row[timeCol.key] ?? '');
+      pointMap.set(t, toFiniteNumber(row[valueCol.key]));
+    }
+
+    series = [
+      {
+        name: valueCol.label,
+        type: 'line',
+        smooth: false,
+        showSymbol: true,
+        symbolSize: 5,
+        lineStyle: { width: 2.4, color: '#60A5FA' },
+        itemStyle: { color: '#60A5FA' },
+        areaStyle: {
+          color: {
+            type: 'linear',
+            x: 0,
+            y: 0,
+            x2: 0,
+            y2: 1,
+            colorStops: [
+              { offset: 0, color: 'rgba(96, 165, 250, 0.36)' },
+              { offset: 1, color: 'rgba(96, 165, 250, 0.02)' },
+            ],
+          },
+        },
+        data: timePoints.map((t) => pointMap.get(t) ?? null),
+      },
+    ];
+  }
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: series.length > 1 ? 34 : 16,
+      right: 18,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend:
+      series.length > 1
+        ? {
+            top: 0,
+            left: 0,
+            icon: 'roundRect',
+            itemWidth: 12,
+            itemHeight: 3,
+          }
+        : undefined,
+    tooltip: {
+      trigger: 'axis',
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'category',
+      boundaryGap: false,
+      data: timePoints,
+    },
+    yAxis: {
+      type: 'value',
+      ...(hasNegative ? {} : { min: 0 }),
+      splitNumber: 4,
+    },
+    series,
+  };
+}
+
+function buildStackedBarChartOption(dataset: TabularDataset): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const seriesCol = requireColumnByRole(dataset, 'series');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categories: string[] = [];
+  const seenCategories = new Set<string>();
+  const seriesNames: string[] = [];
+  const bySeries = new Map<string, Map<string, number>>();
+  let hasNegative = false;
+
+  for (const row of dataset.rows) {
+    const category = String(row[categoryCol.key] ?? '');
+    if (!seenCategories.has(category)) {
+      seenCategories.add(category);
+      categories.push(category);
+    }
+
+    const seriesName = String(row[seriesCol.key] ?? 'Series');
+    if (!bySeries.has(seriesName)) {
+      seriesNames.push(seriesName);
+      bySeries.set(seriesName, new Map());
+    }
+
+    const val = toNumber(row[valueCol.key]);
+    if (val < 0) {
+      hasNegative = true;
+    }
+    bySeries.get(seriesName)!.set(category, val);
+  }
+
+  const series = seriesNames.map((name) => {
+    const valuesByCategory = bySeries.get(name)!;
+    return {
+      name,
+      type: 'bar',
+      stack: 'total',
+      barMaxWidth: 34,
+      emphasis: { focus: 'series' },
+      data: categories.map((cat) => valuesByCategory.get(cat) ?? 0),
+    };
+  });
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: 34,
+      right: 16,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    legend: {
+      top: 0,
+      left: 0,
+      icon: 'roundRect',
+      itemWidth: 10,
+      itemHeight: 10,
+      itemGap: 12,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      valueFormatter: (val: unknown) => `${String(val)}${unitSuffix}`,
+    },
+    xAxis: {
+      type: 'category',
+      data: categories,
+    },
+    yAxis: {
+      type: 'value',
+      ...(hasNegative ? {} : { min: 0 }),
+      splitNumber: 4,
+    },
+    series,
+  };
+}
+
+function buildTreemapOption(dataset: TabularDataset): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const groupCol = getColumnByRole(dataset, 'group');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  let treeData: Array<Record<string, unknown>>;
+
+  if (groupCol) {
+    const groupOrder: string[] = [];
+    const grouped = new Map<string, Array<{ name: string; value: number }>>();
+
+    for (const row of dataset.rows) {
+      const val = toFiniteNumber(row[valueCol.key]);
+      if (val === null) continue;
+      const groupName = String(row[groupCol.key] ?? 'Other');
+      if (!grouped.has(groupName)) {
+        groupOrder.push(groupName);
+        grouped.set(groupName, []);
+      }
+      grouped.get(groupName)!.push({
+        name: String(row[categoryCol.key] ?? ''),
+        value: Math.max(0, val),
+      });
+    }
+
+    treeData = groupOrder.map((groupName) => ({
+      name: groupName,
+      children: grouped.get(groupName)!,
+    }));
+  } else {
+    treeData = [];
+    for (const row of dataset.rows) {
+      const val = toFiniteNumber(row[valueCol.key]);
+      if (val === null) continue;
+      treeData.push({
+        name: String(row[categoryCol.key] ?? ''),
+        value: Math.max(0, val),
+      });
+    }
+  }
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { name?: string; value?: number }) =>
+        `${params.name ?? ''}: <b>${formatNumber(Number(params.value ?? 0))}${unitSuffix}</b>`,
+    },
+    series: [
+      {
+        name: valueCol.label,
+        type: 'treemap',
+        roam: false,
+        nodeClick: false,
+        left: 2,
+        right: 2,
+        top: 2,
+        bottom: 2,
+        breadcrumb: { show: false },
+        label: {
+          show: true,
+          color: '#F8FAFC',
+          fontSize: 11,
+          formatter: '{b}',
+        },
+        upperLabel: {
+          show: Boolean(groupCol),
+          height: 18,
+          color: '#F8FAFC',
+          fontSize: 10.5,
+          backgroundColor: 'rgba(15, 22, 38, 0.45)',
+        },
+        itemStyle: {
+          borderColor: '#0F1626',
+          borderWidth: 2,
+          gapWidth: 2,
+          borderRadius: 4,
+        },
+        data: treeData,
+      },
+    ],
+  };
+}
+
+interface HistogramBin {
+  label: string;
+  count: number;
+  start: number;
+  end: number;
+}
+
+function computeHistogramBins(values: number[]): HistogramBin[] {
+  if (values.length === 0) {
+    return [];
+  }
+
+  let min = values[0];
+  let max = values[0];
+  for (const val of values) {
+    if (val < min) min = val;
+    if (val > max) max = val;
+  }
+
+  if (min === max) {
+    return [
+      {
+        label: formatNumber(min),
+        count: values.length,
+        start: min,
+        end: max,
+      },
+    ];
+  }
+
+  const binCount = Math.max(
+    4,
+    Math.min(12, Math.ceil(Math.log2(values.length) + 1)),
+  );
+  const binWidth = (max - min) / binCount;
+  const counts = new Array<number>(binCount).fill(0);
+
+  for (const val of values) {
+    const rawIndex = Math.floor((val - min) / binWidth);
+    const index = Math.min(binCount - 1, Math.max(0, rawIndex));
+    counts[index] += 1;
+  }
+
+  return counts.map((count, index) => {
+    const start = min + index * binWidth;
+    const end = index === binCount - 1 ? max : start + binWidth;
+    return {
+      label: `${formatNumber(start)}–${formatNumber(end)}`,
+      count,
+      start,
+      end,
+    };
+  });
+}
+
+function buildHistogramOption(dataset: TabularDataset): EChartsCoreOption {
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const numericValues: number[] = [];
+  for (const row of dataset.rows) {
+    const num = toFiniteNumber(row[valueCol.key]);
+    if (num !== null) {
+      numericValues.push(num);
+    }
+  }
+
+  const bins = computeHistogramBins(numericValues);
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: 16,
+      right: 16,
+      bottom: 26,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      formatter: (
+        params: Array<{ name?: string; value?: number }> | { name?: string; value?: number },
+      ) => {
+        const item = Array.isArray(params) ? params[0] : params;
+        const rangeLabel = item?.name ?? '';
+        const count = item?.value ?? 0;
+        return `${rangeLabel}${unitSuffix}<br/><b>${count}</b> ${count === 1 ? 'observation' : 'observations'}`;
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: bins.map((bin) => bin.label),
+      axisLabel: {
+        hideOverlap: true,
+        fontSize: 10.5,
+      },
+    },
+    yAxis: {
+      type: 'value',
+      min: 0,
+      minInterval: 1,
+      splitNumber: 4,
+    },
+    series: [
+      {
+        name: valueCol.label,
+        type: 'bar',
+        barCategoryGap: '2%',
+        data: bins.map((bin) => bin.count),
+        itemStyle: {
+          color: '#60A5FA',
+          borderColor: '#0F1626',
+          borderWidth: 1,
+          borderRadius: [3, 3, 0, 0],
+        },
+      },
+    ],
+  };
+}
+
+function quantile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0;
+  if (sorted.length === 1) return sorted[0];
+  const pos = (sorted.length - 1) * p;
+  const base = Math.floor(pos);
+  const rest = pos - base;
+  const next = sorted[base + 1];
+  return next !== undefined
+    ? sorted[base] + rest * (next - sorted[base])
+    : sorted[base];
+}
+
+interface TukeyBoxStats {
+  fiveNumber: [number, number, number, number, number];
+  outliers: number[];
+}
+
+function computeTukeyBoxStats(values: number[]): TukeyBoxStats | null {
+  if (values.length === 0) {
+    return null;
+  }
+
+  const sorted = [...values].sort((a, b) => a - b);
+  const q1 = quantile(sorted, 0.25);
+  const median = quantile(sorted, 0.5);
+  const q3 = quantile(sorted, 0.75);
+  const iqr = q3 - q1;
+  const lowerFence = q1 - 1.5 * iqr;
+  const upperFence = q3 + 1.5 * iqr;
+
+  const inliers: number[] = [];
+  const outliers: number[] = [];
+
+  for (const val of sorted) {
+    if (val < lowerFence || val > upperFence) {
+      outliers.push(val);
+    } else {
+      inliers.push(val);
+    }
+  }
+
+  const whiskerLow = inliers.length > 0 ? inliers[0] : sorted[0];
+  const whiskerHigh =
+    inliers.length > 0 ? inliers[inliers.length - 1] : sorted[sorted.length - 1];
+
+  return {
+    fiveNumber: [whiskerLow, q1, median, q3, whiskerHigh],
+    outliers,
+  };
+}
+
+function buildBoxPlotOption(dataset: TabularDataset): EChartsCoreOption {
+  const categoryCol = requireColumnByRole(dataset, 'category');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const categoryOrder: string[] = [];
+  const grouped = new Map<string, number[]>();
+
+  for (const row of dataset.rows) {
+    const category = String(row[categoryCol.key] ?? '');
+    if (!grouped.has(category)) {
+      categoryOrder.push(category);
+      grouped.set(category, []);
+    }
+    const num = toFiniteNumber(row[valueCol.key]);
+    if (num !== null) {
+      grouped.get(category)!.push(num);
+    }
+  }
+
+  const categories: string[] = [];
+  const boxData: Array<[number, number, number, number, number]> = [];
+  const outlierPoints: Array<[number, number]> = [];
+
+  for (const category of categoryOrder) {
+    const stats = computeTukeyBoxStats(grouped.get(category)!);
+    if (!stats) continue;
+    const categoryIndex = categories.length;
+    categories.push(category);
+    boxData.push(stats.fiveNumber);
+    for (const outlier of stats.outliers) {
+      outlierPoints.push([categoryIndex, outlier]);
+    }
+  }
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: 16,
+      right: 16,
+      bottom: 24,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: {
+        seriesType?: string;
+        name?: string;
+        value?: number[];
+      }) => {
+        if (params.seriesType === 'boxplot' && Array.isArray(params.value)) {
+          // ECharts boxplot params.value is [index, min, Q1, median, Q3, max]
+          const [, minVal, q1, median, q3, maxVal] = params.value;
+          return [
+            `<b>${params.name ?? ''}</b>`,
+            `Max: ${formatNumber(maxVal)}${unitSuffix}`,
+            `Q3: ${formatNumber(q3)}${unitSuffix}`,
+            `Median: ${formatNumber(median)}${unitSuffix}`,
+            `Q1: ${formatNumber(q1)}${unitSuffix}`,
+            `Min: ${formatNumber(minVal)}${unitSuffix}`,
+          ].join('<br/>');
+        }
+        if (params.seriesType === 'scatter' && Array.isArray(params.value)) {
+          const [catIdx, val] = params.value;
+          const label = categories[catIdx] ?? '';
+          return `<b>${label}</b><br/>Outlier: ${formatNumber(val)}${unitSuffix}`;
+        }
+        return '';
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: categories,
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    series: [
+      {
+        name: valueCol.label,
+        type: 'boxplot',
+        boxWidth: [16, 36],
+        itemStyle: {
+          color: 'rgba(96, 165, 250, 0.22)',
+          borderColor: '#60A5FA',
+          borderWidth: 1.6,
+        },
+        data: boxData,
+      },
+      {
+        name: 'Outliers',
+        type: 'scatter',
+        symbolSize: 7,
+        itemStyle: {
+          color: '#FBBF24',
+        },
+        data: outlierPoints,
+      },
+    ],
+  };
+}
+
+function buildScatterplotOption(dataset: TabularDataset): EChartsCoreOption {
+  const xCol = requireColumnByRole(dataset, 'numeric-x');
+  const yCol = requireColumnByRole(dataset, 'numeric-y');
+  const groupCol = getColumnByRole(dataset, 'group');
+  const xUnit = xCol.unit ? ` ${xCol.unit}` : '';
+  const yUnit = yCol.unit ? ` ${yCol.unit}` : '';
+
+  let series: Array<Record<string, unknown>>;
+
+  if (groupCol) {
+    const groupOrder: string[] = [];
+    const grouped = new Map<string, Array<[number, number]>>();
+
+    for (const row of dataset.rows) {
+      const x = toFiniteNumber(row[xCol.key]);
+      const y = toFiniteNumber(row[yCol.key]);
+      if (x === null || y === null) continue;
+      const groupName = String(row[groupCol.key] ?? 'Other');
+      if (!grouped.has(groupName)) {
+        groupOrder.push(groupName);
+        grouped.set(groupName, []);
+      }
+      grouped.get(groupName)!.push([x, y]);
+    }
+
+    series = groupOrder.map((groupName) => ({
+      name: groupName,
+      type: 'scatter',
+      symbolSize: 9,
+      itemStyle: { opacity: 0.85 },
+      data: grouped.get(groupName)!,
+    }));
+  } else {
+    const points: Array<[number, number]> = [];
+    for (const row of dataset.rows) {
+      const x = toFiniteNumber(row[xCol.key]);
+      const y = toFiniteNumber(row[yCol.key]);
+      if (x !== null && y !== null) {
+        points.push([x, y]);
+      }
+    }
+
+    series = [
+      {
+        name: `${xCol.label} vs. ${yCol.label}`,
+        type: 'scatter',
+        symbolSize: 9,
+        itemStyle: { opacity: 0.85 },
+        data: points,
+      },
+    ];
+  }
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: series.length > 1 ? 34 : 16,
+      right: 18,
+      bottom: 26,
+      left: 14,
+      containLabel: true,
+    },
+    legend:
+      series.length > 1
+        ? {
+            top: 0,
+            left: 0,
+            icon: 'circle',
+            itemWidth: 8,
+            itemHeight: 8,
+            itemGap: 12,
+          }
+        : undefined,
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { seriesName?: string; value?: [number, number] }) => {
+        const [xVal, yVal] = params.value ?? [0, 0];
+        const header =
+          series.length > 1 ? `<b>${params.seriesName ?? ''}</b><br/>` : '';
+        return `${header}${xCol.label}: ${formatNumber(xVal)}${xUnit}<br/>${yCol.label}: ${formatNumber(yVal)}${yUnit}`;
+      },
+    },
+    xAxis: {
+      type: 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    yAxis: {
+      type: 'value',
+      scale: true,
+      splitNumber: 4,
+    },
+    series,
+  };
+}
+
+function buildHeatmapOption(dataset: TabularDataset): EChartsCoreOption {
+  const xCol = requireColumnByRole(dataset, 'category-x');
+  const yCol = requireColumnByRole(dataset, 'category-y');
+  const valueCol = requireColumnByRole(dataset, 'value');
+  const unitSuffix = valueCol.unit ? ` ${valueCol.unit}` : '';
+
+  const xCategories: string[] = [];
+  const xIndexMap = new Map<string, number>();
+  const yCategories: string[] = [];
+  const yIndexMap = new Map<string, number>();
+  const cells: Array<[number, number, number]> = [];
+
+  let minVal = Infinity;
+  let maxVal = -Infinity;
+
+  for (const row of dataset.rows) {
+    const xLabel = String(row[xCol.key] ?? '');
+    if (!xIndexMap.has(xLabel)) {
+      xIndexMap.set(xLabel, xCategories.length);
+      xCategories.push(xLabel);
+    }
+
+    const yLabel = String(row[yCol.key] ?? '');
+    if (!yIndexMap.has(yLabel)) {
+      yIndexMap.set(yLabel, yCategories.length);
+      yCategories.push(yLabel);
+    }
+
+    const val = toFiniteNumber(row[valueCol.key]);
+    if (val === null) continue;
+    if (val < minVal) minVal = val;
+    if (val > maxVal) maxVal = val;
+
+    cells.push([xIndexMap.get(xLabel)!, yIndexMap.get(yLabel)!, val]);
+  }
+
+  if (!Number.isFinite(minVal) || !Number.isFinite(maxVal)) {
+    minVal = 0;
+    maxVal = 1;
+  } else if (minVal === maxVal) {
+    maxVal = minVal + 1;
+  }
+
+  return {
+    aria: { enabled: true },
+    animationDuration: 360,
+    grid: {
+      top: 10,
+      right: 16,
+      bottom: 44,
+      left: 12,
+      containLabel: true,
+    },
+    tooltip: {
+      trigger: 'item',
+      formatter: (params: { value?: [number, number, number] }) => {
+        const [xi, yi, val] = params.value ?? [0, 0, 0];
+        return `${yCategories[yi] ?? ''} · ${xCategories[xi] ?? ''}<br/><b>${formatNumber(val)}${unitSuffix}</b>`;
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: xCategories,
+      splitArea: { show: false },
+    },
+    yAxis: {
+      type: 'category',
+      data: yCategories,
+      inverse: true,
+      splitArea: { show: false },
+    },
+    visualMap: {
+      min: minVal,
+      max: maxVal,
+      orient: 'horizontal',
+      left: 'center',
+      bottom: 0,
+      itemWidth: 10,
+      itemHeight: 110,
+      textStyle: {
+        color: '#9FB0C7',
+        fontSize: 10.5,
+      },
+      inRange: {
+        color: ['#152544', '#1E3A6E', '#2563EB', '#60A5FA', '#93C5FD'],
+      },
+    },
+    series: [
+      {
+        name: valueCol.label,
+        type: 'heatmap',
+        data: cells,
+        itemStyle: {
+          borderColor: '#0F1626',
+          borderWidth: 2,
+          borderRadius: 4,
+        },
+        emphasis: {
+          itemStyle: {
+            borderColor: '#F8FAFC',
+            borderWidth: 1.5,
+          },
+        },
+      },
+    ],
+  };
+}
+
+type OptionBuilder = (dataset: TabularDataset) => EChartsCoreOption;
+
+const OPTION_BUILDERS: Record<string, OptionBuilder> = {
+  'bar-chart': buildBarChartOption,
+  'line-chart': buildLineChartOption,
+  'donut-chart': buildDonutChartOption,
+  'area-chart': buildAreaChartOption,
+  'stacked-bar-chart': buildStackedBarChartOption,
+  treemap: buildTreemapOption,
+  histogram: buildHistogramOption,
+  'box-plot': buildBoxPlotOption,
+  scatterplot: buildScatterplotOption,
+  heatmap: buildHeatmapOption,
+};
+
 export function buildChartOption(
   chartId: string,
   dataset: TabularDataset,
 ): EChartsCoreOption {
-  switch (chartId) {
-    case 'bar-chart':
-      return buildBarChartOption(dataset);
-    case 'line-chart':
-      return buildLineChartOption(dataset);
-    case 'donut-chart':
-      return buildDonutChartOption(dataset);
-    default:
-      throw new Error(
-        `No ECharts option builder registered for chart "${chartId}".`,
-      );
+  const builder = Object.hasOwn(OPTION_BUILDERS, chartId)
+    ? OPTION_BUILDERS[chartId]
+    : undefined;
+  if (!builder) {
+    throw new Error(
+      `No ECharts option builder registered for chart "${chartId}".`,
+    );
   }
+  return builder(dataset);
 }

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
-import { getIntents, getPilotCharts } from './domain/knowledgeBase';
+import { getIntents, getPhase1CoreCharts } from './domain/knowledgeBase';
 import {
   countByStatus,
   DEFAULT_FILTER_STATE,
@@ -11,7 +11,7 @@ import {
 import type { DecisionFilterState } from './domain/types';
 
 export function App() {
-  const pilotCharts = useMemo(() => getPilotCharts(), []);
+  const coreCharts = useMemo(() => getPhase1CoreCharts(), []);
   const intents = useMemo(() => getIntents(), []);
 
   const [filters, setFilters] =
@@ -19,8 +19,8 @@ export function App() {
   const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
 
   const evaluations = useMemo(
-    () => evaluateCatalog(pilotCharts, filters),
-    [pilotCharts, filters],
+    () => evaluateCatalog(coreCharts, filters),
+    [coreCharts, filters],
   );
 
   const statusCounts = useMemo(
@@ -83,7 +83,7 @@ export function App() {
           filters={filters}
           intents={intents}
           counts={statusCounts}
-          totalCharts={pilotCharts.length}
+          totalCharts={coreCharts.length}
           onChange={setFilters}
         />
 

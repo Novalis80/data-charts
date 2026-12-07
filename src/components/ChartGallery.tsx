@@ -109,7 +109,7 @@ export function ChartGallery({
           className="rounded-[12px] border border-[var(--status-cond-border)] bg-[var(--status-cond-bg)] px-4 py-3 flex flex-wrap items-center justify-between gap-3"
         >
           <p className="text-[13px] text-[var(--text-primary)]">
-            No pilot chart is a clean fit for this exact combination of goal and
+            No chart is a clean fit for this exact combination of goal and
             constraints. Review the cautions below or reset filters to start
             fresh.
           </p>

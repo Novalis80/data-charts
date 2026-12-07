@@ -1,10 +1,20 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AREA_CHART_DATASET,
   BAR_CHART_DATASET,
+  BOX_PLOT_DATASET,
   DONUT_CHART_DATASET,
+  getSampleDatasetForChart,
+  hasInteractiveChart,
+  HEATMAP_DATASET,
+  HISTOGRAM_DATASET,
   LINE_CHART_DATASET,
+  SCATTERPLOT_DATASET,
+  STACKED_BAR_CHART_DATASET,
+  TREEMAP_DATASET,
 } from '../../data/sampleDatasets';
 import type { TabularDataset } from '../../domain/dataset';
+import { getPhase1CoreCharts } from '../../domain/knowledgeBase';
 import { buildChartOption } from '../optionBuilders';
 
 describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => {
@@ -194,5 +204,236 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
     expect(() =>
       buildChartOption('unknown-chart', BAR_CHART_DATASET),
     ).toThrow(/unknown-chart/i);
+  });
+
+  it('S2-05: bins raw numeric rows for histogram and handles uniform min===max without NaN', () => {
+    const option = buildChartOption(
+      'histogram',
+      HISTOGRAM_DATASET,
+    ) as Record<string, unknown>;
+
+    expect(option.aria).toEqual({ enabled: true });
+    const xAxis = option.xAxis as { type: string; data: string[] };
+    const series = option.series as Array<{ type: string; data: number[] }>;
+    expect(xAxis.type).toBe('category');
+    expect(xAxis.data.length).toBeGreaterThanOrEqual(4);
+    expect(xAxis.data[0]).toContain('–');
+    expect(series).toHaveLength(1);
+    expect(series[0].type).toBe('bar');
+    const totalCount = series[0].data.reduce((sum, n) => sum + n, 0);
+    expect(totalCount).toBe(HISTOGRAM_DATASET.rows.length);
+
+    // Edge case: uniform values (min === max)
+    const uniformDataset: TabularDataset = {
+      id: 'uniform-histogram',
+      title: 'Uniform values',
+      description: 'All values equal.',
+      columns: [{ key: 'v', label: 'Value', role: 'value', type: 'number' }],
+      rows: [{ v: 42 }, { v: 42 }, { v: 42 }],
+    };
+
+    const uniformOpt = buildChartOption(
+      'histogram',
+      uniformDataset,
+    ) as Record<string, unknown>;
+    const uniformX = uniformOpt.xAxis as { data: string[] };
+    const uniformSeries = uniformOpt.series as Array<{ data: number[] }>;
+    expect(uniformX.data).toEqual(['42']);
+    expect(uniformSeries[0].data).toEqual([3]);
+    expect(Number.isNaN(uniformSeries[0].data[0])).toBe(false);
+  });
+
+  it('S2-06: computes Tukey quartiles and outlier scatter points for box-plot and handles single/empty groups', () => {
+    const option = buildChartOption(
+      'box-plot',
+      BOX_PLOT_DATASET,
+    ) as Record<string, unknown>;
+
+    expect(option.aria).toEqual({ enabled: true });
+    const xAxis = option.xAxis as { data: string[] };
+    expect(xAxis.data).toEqual(['Search', 'Checkout', 'Dashboard', 'Reports']);
+
+    const series = option.series as Array<{
+      type: string;
+      data: Array<number[]>;
+    }>;
+    expect(series).toHaveLength(2);
+    expect(series[0].type).toBe('boxplot');
+    expect(series[0].data).toHaveLength(4);
+    for (const fiveNum of series[0].data) {
+      expect(fiveNum).toHaveLength(5);
+      expect(fiveNum.every((n) => Number.isFinite(n))).toBe(true);
+      expect(fiveNum[0]).toBeLessThanOrEqual(fiveNum[1]);
+      expect(fiveNum[1]).toBeLessThanOrEqual(fiveNum[2]);
+      expect(fiveNum[2]).toBeLessThanOrEqual(fiveNum[3]);
+      expect(fiveNum[3]).toBeLessThanOrEqual(fiveNum[4]);
+    }
+
+    // Companion outlier scatter series detects Checkout (245), Dashboard (295), Reports (110)
+    expect(series[1].type).toBe('scatter');
+    expect(series[1].data).toEqual([
+      [1, 245],
+      [2, 295],
+      [3, 110],
+    ]);
+
+    // Edge case: single-point group and empty (null-only) group
+    const edgeDataset: TabularDataset = {
+      id: 'edge-boxplot',
+      title: 'Edge groups',
+      description: 'Single point and empty group.',
+      columns: [
+        { key: 'grp', label: 'Group', role: 'category', type: 'string' },
+        { key: 'val', label: 'Val', role: 'value', type: 'number' },
+      ],
+      rows: [
+        { grp: 'Solo', val: 50 },
+        { grp: 'Empty', val: null },
+      ],
+    };
+
+    const edgeOpt = buildChartOption('box-plot', edgeDataset) as Record<
+      string,
+      unknown
+    >;
+    expect((edgeOpt.xAxis as { data: string[] }).data).toEqual(['Solo']);
+    const edgeSeries = edgeOpt.series as Array<{ data: number[][] }>;
+    expect(edgeSeries[0].data).toEqual([[50, 50, 50, 50, 50]]);
+    expect(edgeSeries[1].data).toEqual([]);
+  });
+
+  it('S2-07: builds valid options for area, stacked-bar, treemap, scatterplot, and heatmap and throws on missing roles', () => {
+    const areaOpt = buildChartOption(
+      'area-chart',
+      AREA_CHART_DATASET,
+    ) as Record<string, unknown>;
+    expect(areaOpt.aria).toEqual({ enabled: true });
+    const areaSeries = areaOpt.series as Array<{
+      type: string;
+      areaStyle?: unknown;
+    }>;
+    expect(areaSeries[0].type).toBe('line');
+    expect(areaSeries[0].areaStyle).toBeDefined();
+
+    const stackedOpt = buildChartOption(
+      'stacked-bar-chart',
+      STACKED_BAR_CHART_DATASET,
+    ) as Record<string, unknown>;
+    expect(stackedOpt.aria).toEqual({ enabled: true });
+    const stackedSeries = stackedOpt.series as Array<{
+      type: string;
+      stack?: string;
+    }>;
+    expect(stackedSeries).toHaveLength(3);
+    expect(stackedSeries.every((s) => s.type === 'bar' && s.stack === 'total')).toBe(
+      true,
+    );
+
+    const treemapOpt = buildChartOption(
+      'treemap',
+      TREEMAP_DATASET,
+    ) as Record<string, unknown>;
+    expect(treemapOpt.aria).toEqual({ enabled: true });
+    const treemapSeries = treemapOpt.series as Array<{
+      type: string;
+      data: Array<{ name: string; children?: unknown[] }>;
+    }>;
+    expect(treemapSeries[0].type).toBe('treemap');
+    expect(treemapSeries[0].data).toHaveLength(4);
+    expect(treemapSeries[0].data[0].children?.length).toBeGreaterThan(0);
+
+    const scatterOpt = buildChartOption(
+      'scatterplot',
+      SCATTERPLOT_DATASET,
+    ) as Record<string, unknown>;
+    expect(scatterOpt.aria).toEqual({ enabled: true });
+    const scatterSeries = scatterOpt.series as Array<{
+      type: string;
+      data: number[][];
+    }>;
+    expect(scatterSeries).toHaveLength(3);
+    expect(scatterSeries.every((s) => s.type === 'scatter')).toBe(true);
+
+    const heatmapOpt = buildChartOption(
+      'heatmap',
+      HEATMAP_DATASET,
+    ) as Record<string, unknown>;
+    expect(heatmapOpt.aria).toEqual({ enabled: true });
+    expect(heatmapOpt.visualMap).toBeDefined();
+    const heatmapSeries = heatmapOpt.series as Array<{
+      type: string;
+      data: number[][];
+    }>;
+    expect(heatmapSeries[0].type).toBe('heatmap');
+    expect(heatmapSeries[0].data).toHaveLength(HEATMAP_DATASET.rows.length);
+
+    // Missing required column role throws descriptive error naming the role
+    expect(() =>
+      buildChartOption('scatterplot', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "numeric-x"/i);
+    expect(() =>
+      buildChartOption('heatmap', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "category-x"/i);
+    expect(() =>
+      buildChartOption('stacked-bar-chart', BAR_CHART_DATASET),
+    ).toThrow(/missing required column role "series"/i);
+  });
+
+  it('S2-08: marks all 10 Phase 1 core charts interactive and Phase 2+ / unknown charts non-interactive', () => {
+    const coreCharts = getPhase1CoreCharts();
+    expect(coreCharts).toHaveLength(10);
+
+    for (const chart of coreCharts) {
+      expect(hasInteractiveChart(chart.id)).toBe(true);
+      const dataset = getSampleDatasetForChart(chart.id);
+      expect(dataset).toBeDefined();
+      const option = buildChartOption(chart.id, dataset!) as Record<
+        string,
+        unknown
+      >;
+      expect(option.aria).toEqual({ enabled: true });
+    }
+
+    expect(hasInteractiveChart('column-chart')).toBe(false);
+    expect(hasInteractiveChart('dot-plot')).toBe(false);
+    expect(hasInteractiveChart('violin-plot')).toBe(false);
+    expect(hasInteractiveChart('non-existent-chart')).toBe(false);
+    expect(hasInteractiveChart('toString')).toBe(false);
+    expect(getSampleDatasetForChart('toString')).toBeUndefined();
+    expect(() =>
+      buildChartOption('toString', BAR_CHART_DATASET),
+    ).toThrow(/toString/i);
+  });
+
+  it('skips null cell values in sparse heatmaps without skewing visualMap.min to 0', () => {
+    const sparseHeatmap: TabularDataset = {
+      id: 'sparse-heatmap',
+      title: 'Sparse matrix',
+      description: 'Contains null cell.',
+      columns: [
+        { key: 'x', label: 'X', role: 'category-x', type: 'string' },
+        { key: 'y', label: 'Y', role: 'category-y', type: 'string' },
+        { key: 'v', label: 'V', role: 'value', type: 'number' },
+      ],
+      rows: [
+        { x: 'A', y: 'R1', v: 20 },
+        { x: 'B', y: 'R1', v: null },
+        { x: 'A', y: 'R2', v: 40 },
+      ],
+    };
+
+    const opt = buildChartOption('heatmap', sparseHeatmap) as Record<
+      string,
+      unknown
+    >;
+    const visualMap = opt.visualMap as { min: number; max: number };
+    const series = opt.series as Array<{ data: number[][] }>;
+
+    expect(visualMap.min).toBe(20);
+    expect(visualMap.max).toBe(40);
+    expect(series[0].data).toEqual([
+      [0, 0, 20],
+      [0, 1, 40],
+    ]);
   });
 });

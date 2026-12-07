@@ -1,4 +1,13 @@
-export type ColumnRole = 'category' | 'time' | 'value' | 'series';
+export type ColumnRole =
+  | 'category'
+  | 'time'
+  | 'value'
+  | 'series'
+  | 'numeric-x'
+  | 'numeric-y'
+  | 'category-x'
+  | 'category-y'
+  | 'group';
 
 export type ColumnValueType = 'string' | 'number' | 'date';
 
