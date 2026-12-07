@@ -75,8 +75,8 @@ export function InspectorDrawer({
   const [topN, setTopN] = useState<number | null>(null);
   const [logScale, setLogScale] = useState(false);
   const [isExpanded, setIsExpanded] = useState(false);
-  const [briefTab, setBriefTab] = useState<'rules' | 'tradeoffs' | 'mistakes'>(
-    'rules',
+  const [briefTab, setBriefTab] = useState<'tradeoffs' | 'rules' | 'mistakes'>(
+    'tradeoffs',
   );
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -94,7 +94,7 @@ export function InspectorDrawer({
     setSortOrder('none');
     setTopN(null);
     setLogScale(false);
-    setBriefTab('rules');
+    setBriefTab('tradeoffs');
     if (chartId === null) {
       setIsExpanded(false);
     }
@@ -640,8 +640,8 @@ export function InspectorDrawer({
               >
                 {(
                   [
-                    { id: 'rules', label: "Do & Don't" },
                     { id: 'tradeoffs', label: 'Strengths & Limits' },
+                    { id: 'rules', label: "Do & Don't" },
                     { id: 'mistakes', label: 'Common Mistakes' },
                   ] as const
                 ).map((tab) => (
