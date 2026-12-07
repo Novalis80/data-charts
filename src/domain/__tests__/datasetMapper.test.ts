@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildChartOption } from '../../charts/optionBuilders';
+import { SAMPLE_UPLOAD_FILES } from '../../data/sampleUploadFiles';
 import { parseUploadedText } from '../dataParser';
 import { profileTable, type DatasetProfile } from '../dataProfiler';
 import {
@@ -11,6 +12,7 @@ import {
   recommendChartsForProfile,
   suggestColumnMapping,
 } from '../datasetMapper';
+import { canUseLogScale, transformTabularDataset } from '../datasetTransforms';
 import { getAvailableCharts } from '../knowledgeBase';
 
 describe('Dataset Mapper & Role Slot Registry', () => {
@@ -296,5 +298,143 @@ describe('Dataset Mapper & Role Slot Registry', () => {
       ahaChecks: [],
     };
     expect(recommendChartsForProfile(emptyProfile)).toEqual([]);
+  });
+
+  it('U2-01: parses, profiles, auto-maps, and renders every built-in sample upload file through buildChartOption', () => {
+    expect(SAMPLE_UPLOAD_FILES).toHaveLength(3);
+
+    for (const sample of SAMPLE_UPLOAD_FILES) {
+      const table = parseUploadedText(sample.content, sample.fileName);
+      expect(table.rowCount).toBeGreaterThan(0);
+
+      const profile = profileTable(table);
+      const mapping = suggestColumnMapping(sample.suggestedChartId, profile);
+      expect(isMappingComplete(sample.suggestedChartId, mapping)).toBe(true);
+
+      const dataset = buildTabularDatasetFromMapping(
+        table,
+        profile,
+        sample.suggestedChartId,
+        mapping,
+      );
+      expect(dataset.rows.length).toBe(table.rowCount);
+
+      const option = buildChartOption(
+        sample.suggestedChartId,
+        dataset,
+      ) as Record<string, unknown>;
+      expect(option.aria).toEqual({ enabled: true });
+    }
+
+    // Verify German Sales CSV European parsing + cross-chart line-chart auto-mapping
+    const germanSample = SAMPLE_UPLOAD_FILES.find(
+      (s) => s.id === 'german-sales-csv',
+    )!;
+    const germanTable = parseUploadedText(
+      germanSample.content,
+      germanSample.fileName,
+    );
+    const germanProfile = profileTable(germanTable);
+    expect(germanTable.delimiter).toBe(';');
+    const germanBarDataset = buildTabularDatasetFromMapping(
+      germanTable,
+      germanProfile,
+      'bar-chart',
+      suggestColumnMapping('bar-chart', germanProfile),
+    );
+    expect(germanBarDataset.rows[0]['Revenue']).toBe(1840.5);
+    expect(canUseLogScale(germanBarDataset)).toBe(true);
+
+    const germanLineMapping = suggestColumnMapping('line-chart', germanProfile);
+    expect(germanLineMapping.time).toBe('Date');
+    expect(germanLineMapping.value).toBe('Revenue');
+    expect(isMappingComplete('line-chart', germanLineMapping)).toBe(true);
+
+    // Verify SaaS Metrics CSV detects both negative values and outliers
+    const saasSample = SAMPLE_UPLOAD_FILES.find(
+      (s) => s.id === 'saas-metrics-csv',
+    )!;
+    const saasProfile = profileTable(
+      parseUploadedText(saasSample.content, saasSample.fileName),
+    );
+    expect(saasProfile.traits.hasNegativeValues).toBe(true);
+    expect(saasProfile.traits.hasOutliers).toBe(true);
+
+    // Verify Team Regions JSON has no date column -> incomplete for line-chart
+    const regionsSample = SAMPLE_UPLOAD_FILES.find(
+      (s) => s.id === 'team-regions-json',
+    )!;
+    const regionsProfile = profileTable(
+      parseUploadedText(regionsSample.content, regionsSample.fileName),
+    );
+    const regionsLineMapping = suggestColumnMapping(
+      'line-chart',
+      regionsProfile,
+    );
+    expect(regionsLineMapping.time).toBeNull();
+    expect(isMappingComplete('line-chart', regionsLineMapping)).toBe(false);
+  });
+
+  it('U2-03 & U2-06: supports live column remapping, optional slot clearing, and Explore transforms on uploaded data', () => {
+    const germanSample = SAMPLE_UPLOAD_FILES.find(
+      (s) => s.id === 'german-sales-csv',
+    )!;
+    const germanTable = parseUploadedText(
+      germanSample.content,
+      germanSample.fileName,
+    );
+    const germanProfile = profileTable(germanTable);
+
+    // Manual override: swap Value from Revenue to Target
+    const remapped = buildTabularDatasetFromMapping(
+      germanTable,
+      germanProfile,
+      'bar-chart',
+      { category: 'Product', value: 'Target' },
+    );
+    expect(remapped.rows[0]['Target']).toBe(1600);
+
+    // Apply Sort (desc) + Top 4 transform on uploaded data
+    const transformed = transformTabularDataset(remapped, {
+      sortOrder: 'desc',
+      topN: 4,
+    });
+    expect(transformed.rows).toHaveLength(5); // Top 4 + Other
+    expect(transformed.rows[0]['Target']).toBe(3800);
+    expect(transformed.rows[4]['Product']).toBe('Other');
+
+    // SaaS Metrics: remap value to NetProfit (contains negatives -> log scale disabled) and clear optional series
+    const saasSample = SAMPLE_UPLOAD_FILES.find(
+      (s) => s.id === 'saas-metrics-csv',
+    )!;
+    const saasTable = parseUploadedText(
+      saasSample.content,
+      saasSample.fileName,
+    );
+    const saasProfile = profileTable(saasTable);
+
+    const mrrDataset = buildTabularDatasetFromMapping(
+      saasTable,
+      saasProfile,
+      'line-chart',
+      { time: 'Date', value: 'MRR', series: null },
+    );
+    expect(canUseLogScale(mrrDataset)).toBe(true);
+    expect(
+      (buildChartOption('line-chart', mrrDataset) as Record<string, unknown>)
+        .aria,
+    ).toEqual({ enabled: true });
+
+    const profitDataset = buildTabularDatasetFromMapping(
+      saasTable,
+      saasProfile,
+      'line-chart',
+      { time: 'Date', value: 'NetProfit', series: 'Plan' },
+    );
+    expect(canUseLogScale(profitDataset)).toBe(false);
+    expect(
+      (buildChartOption('line-chart', profitDataset) as Record<string, unknown>)
+        .aria,
+    ).toEqual({ enabled: true });
   });
 });

@@ -1,3 +1,4 @@
+import type { EChartsCoreOption } from 'echarts/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EChartCanvas } from '../charts/EChartCanvas';
 import {
@@ -9,6 +10,14 @@ import {
   getSampleDatasetForChart,
   hasInteractiveChart,
 } from '../data/sampleDatasets';
+import type { ColumnRole, TabularDataset } from '../domain/dataset';
+import {
+  buildTabularDatasetFromMapping,
+  getChartRoleSlots,
+  isMappingComplete,
+  suggestColumnMapping,
+  type ColumnMapping,
+} from '../domain/datasetMapper';
 import {
   canUseLogScale,
   getSupportedPreviewControls,
@@ -22,6 +31,11 @@ import type {
   RecommendationStatus,
 } from '../domain/types';
 import { ChartMiniSvg } from './ChartMiniSvg';
+import {
+  YourDataDropzone,
+  YourDataToolbar,
+  type UploadedDatasetSession,
+} from './YourDataPanel';
 
 const PILL_STYLES: Record<RecommendationStatus, string> = {
   recommended:
@@ -50,6 +64,9 @@ interface ResolvedSemanticLink {
 
 interface InspectorDrawerProps {
   evaluation: ChartEvaluation | null;
+  uploadedData: UploadedDatasetSession | null;
+  onUploadData: (session: UploadedDatasetSession) => void;
+  onClearData: () => void;
   onClose: () => void;
   onNavigateChart: (chartId: string) => void;
 }
@@ -59,6 +76,9 @@ const FOCUSABLE_SELECTOR =
 
 export function InspectorDrawer({
   evaluation,
+  uploadedData,
+  onUploadData,
+  onClearData,
   onClose,
   onNavigateChart,
 }: InspectorDrawerProps) {
@@ -67,9 +87,9 @@ export function InspectorDrawer({
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
   const isOpen = evaluation !== null;
 
-  const [previewMode, setPreviewMode] = useState<'explore' | 'compare'>(
-    'explore',
-  );
+  const [previewMode, setPreviewMode] = useState<
+    'explore' | 'compare' | 'data'
+  >('explore');
   const [comparisonSide, setComparisonSide] = useState<'bad' | 'good'>('bad');
   const [sortOrder, setSortOrder] = useState<SortOrder>('none');
   const [topN, setTopN] = useState<number | null>(null);
@@ -78,6 +98,7 @@ export function InspectorDrawer({
   const [briefTab, setBriefTab] = useState<'tradeoffs' | 'rules' | 'mistakes'>(
     'tradeoffs',
   );
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [reducedMotion, setReducedMotion] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       ? window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -85,18 +106,49 @@ export function InspectorDrawer({
   );
 
   const chartId = evaluation?.chart.id ?? null;
+  const [columnMapping, setColumnMapping] = useState<ColumnMapping>(() =>
+    chartId && uploadedData
+      ? suggestColumnMapping(chartId, uploadedData.profile)
+      : {},
+  );
   const [prevChartId, setPrevChartId] = useState<string | null>(chartId);
+  const [prevUploadedData, setPrevUploadedData] =
+    useState<UploadedDatasetSession | null>(uploadedData);
 
-  if (prevChartId !== chartId) {
-    setPrevChartId(chartId);
-    setPreviewMode('explore');
-    setComparisonSide('bad');
-    setSortOrder('none');
-    setTopN(null);
-    setLogScale(false);
-    setBriefTab('tradeoffs');
-    if (chartId === null) {
-      setIsExpanded(false);
+  if (prevChartId !== chartId || prevUploadedData !== uploadedData) {
+    const chartChanged = prevChartId !== chartId;
+    const uploadChanged = prevUploadedData !== uploadedData;
+
+    if (chartChanged) {
+      setPrevChartId(chartId);
+      if (
+        !(previewMode === 'data' && uploadedData !== null && chartId !== null)
+      ) {
+        setPreviewMode('explore');
+      }
+      setComparisonSide('bad');
+      setSortOrder('none');
+      setTopN(null);
+      setLogScale(false);
+      setBriefTab('tradeoffs');
+      setUploadError(null);
+      if (chartId === null) {
+        setIsExpanded(false);
+      }
+    }
+
+    if (uploadChanged) {
+      setPrevUploadedData(uploadedData);
+      setUploadError(null);
+      setSortOrder('none');
+      setTopN(null);
+      setLogScale(false);
+    }
+
+    if (chartId && uploadedData) {
+      setColumnMapping(suggestColumnMapping(chartId, uploadedData.profile));
+    } else {
+      setColumnMapping({});
     }
   }
 
@@ -189,50 +241,152 @@ export function InspectorDrawer({
     [chart],
   );
 
-  const transformedExploreDataset = useMemo(() => {
-    if (!sampleDataset) return undefined;
-    return transformTabularDataset(sampleDataset, {
-      sortOrder: supportedControls.sort ? sortOrder : 'none',
-      topN: supportedControls.topN ? topN : null,
-    });
-  }, [sampleDataset, supportedControls, sortOrder, topN]);
-
-  const logScaleAllowed = useMemo(
-    () =>
-      transformedExploreDataset
-        ? canUseLogScale(transformedExploreDataset)
-        : false,
-    [transformedExploreDataset],
+  const roleSlots = useMemo(
+    () => (chart ? getChartRoleSlots(chart.id) : []),
+    [chart],
   );
 
-  const activePreviewMode: 'explore' | 'compare' =
-    previewMode === 'compare' && comparisonScenario ? 'compare' : 'explore';
+  const mappingComplete = useMemo(
+    () =>
+      chart && uploadedData
+        ? isMappingComplete(chart.id, columnMapping)
+        : false,
+    [chart, uploadedData, columnMapping],
+  );
 
-  const chartOption = useMemo(() => {
-    if (!chart) return null;
+  const missingRequiredSlots = useMemo(
+    () =>
+      roleSlots.filter((slot) => {
+        if (!slot.required) return false;
+        const assigned = columnMapping[slot.role];
+        return typeof assigned !== 'string' || assigned.length === 0;
+      }),
+    [roleSlots, columnMapping],
+  );
+
+  const mappedUploadResult = useMemo<{
+    dataset: TabularDataset | null;
+    error: string | null;
+  }>(() => {
+    if (!chart || !uploadedData || !mappingComplete) {
+      return { dataset: null, error: null };
+    }
+    try {
+      return {
+        dataset: buildTabularDatasetFromMapping(
+          uploadedData.table,
+          uploadedData.profile,
+          chart.id,
+          columnMapping,
+        ),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        dataset: null,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not map these columns to this chart.',
+      };
+    }
+  }, [chart, uploadedData, mappingComplete, columnMapping]);
+
+  const activePreviewMode: 'explore' | 'compare' | 'data' =
+    previewMode === 'data'
+      ? 'data'
+      : previewMode === 'compare' && comparisonScenario
+        ? 'compare'
+        : 'explore';
+
+  const activeBaseDataset =
+    activePreviewMode === 'data'
+      ? (mappedUploadResult.dataset ?? undefined)
+      : sampleDataset;
+
+  const topNAllowed = Boolean(
+    activeBaseDataset && activeBaseDataset.rows.length > 4,
+  );
+  const effectiveTopN = topNAllowed ? topN : null;
+
+  const transformedDataset = useMemo(() => {
+    if (!activeBaseDataset) return undefined;
+    return transformTabularDataset(activeBaseDataset, {
+      sortOrder: supportedControls.sort ? sortOrder : 'none',
+      topN: supportedControls.topN ? effectiveTopN : null,
+    });
+  }, [activeBaseDataset, supportedControls, sortOrder, effectiveTopN]);
+
+  const logScaleAllowed = useMemo(
+    () => (transformedDataset ? canUseLogScale(transformedDataset) : false),
+    [transformedDataset],
+  );
+
+  const chartOptionResult = useMemo<{
+    option: EChartsCoreOption | null;
+    error: string | null;
+  }>(() => {
+    if (!chart) return { option: null, error: null };
 
     if (activePreviewMode === 'compare' && comparisonScenario) {
-      return buildComparisonOption(comparisonScenario, comparisonSide, {
-        reducedMotion,
-      });
+      return {
+        option: buildComparisonOption(comparisonScenario, comparisonSide, {
+          reducedMotion,
+        }),
+        error: null,
+      };
     }
 
-    if (!transformedExploreDataset) return null;
-    return buildChartOption(chart.id, transformedExploreDataset, {
-      logScale: supportedControls.logScale && logScale && logScaleAllowed,
-      reducedMotion,
-    });
+    if (!transformedDataset) {
+      return { option: null, error: mappedUploadResult.error };
+    }
+
+    try {
+      return {
+        option: buildChartOption(chart.id, transformedDataset, {
+          logScale: supportedControls.logScale && logScale && logScaleAllowed,
+          reducedMotion,
+        }),
+        error: null,
+      };
+    } catch (err) {
+      return {
+        option: null,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not render this chart with the selected columns.',
+      };
+    }
   }, [
     chart,
     activePreviewMode,
     comparisonScenario,
     comparisonSide,
-    transformedExploreDataset,
+    transformedDataset,
+    mappedUploadResult.error,
     supportedControls.logScale,
     logScale,
     logScaleAllowed,
     reducedMotion,
   ]);
+
+  const handleMappingChange = (role: ColumnRole, columnKey: string | null) => {
+    setColumnMapping((prev) => ({
+      ...prev,
+      [role]: columnKey,
+    }));
+  };
+
+  const handleUploadSuccess = (session: UploadedDatasetSession) => {
+    setUploadError(null);
+    onUploadData(session);
+  };
+
+  const handleClearUpload = () => {
+    setUploadError(null);
+    onClearData();
+  };
 
   const semanticLinks = useMemo<ResolvedSemanticLink[]>(() => {
     if (!chart) return [];
@@ -372,9 +526,9 @@ export function InspectorDrawer({
         <div className="flex-1 min-h-0 grid grid-cols-1 min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
           {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
           <div className="px-5 py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
-            {chartOption && sampleDataset && (
+            {sampleDataset && (
               <>
-                {/* Mode header: Explore vs. Bad vs. Good */}
+                {/* Mode header: Explore vs. Bad vs. Good vs. Your Data */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div
                     role="tablist"
@@ -409,14 +563,52 @@ export function InspectorDrawer({
                         Bad vs. Good
                       </button>
                     )}
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activePreviewMode === 'data'}
+                      onClick={() => setPreviewMode('data')}
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
+                        activePreviewMode === 'data'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                      }`}
+                    >
+                      <span>Your Data</span>
+                      {uploadedData && (
+                        <span
+                          aria-hidden="true"
+                          className="w-1.5 h-1.5 rounded-full bg-[var(--status-rec-text)]"
+                        />
+                      )}
+                    </button>
                   </div>
 
                   <span className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[300px]">
-                    {activePreviewMode === 'compare' && comparisonScenario
-                      ? comparisonScenario.dataset.title
-                      : sampleDataset.title}
+                    {activePreviewMode === 'data'
+                      ? uploadedData
+                        ? uploadedData.profile.fileName
+                        : '100% local in browser'
+                      : activePreviewMode === 'compare' && comparisonScenario
+                        ? comparisonScenario.dataset.title
+                        : sampleDataset.title}
                   </span>
                 </div>
+
+                {/* Your Data file summary + column mapping toolbar */}
+                {activePreviewMode === 'data' && uploadedData && (
+                  <YourDataToolbar
+                    uploadedData={uploadedData}
+                    roleSlots={roleSlots}
+                    columnMapping={columnMapping}
+                    error={uploadError}
+                    onMappingChange={handleMappingChange}
+                    onUploadData={handleUploadSuccess}
+                    onClearData={handleClearUpload}
+                    onError={setUploadError}
+                    onDismissError={() => setUploadError(null)}
+                  />
+                )}
 
                 {/* Bad vs. Good toggle strip */}
                 {activePreviewMode === 'compare' && comparisonScenario && (
@@ -458,21 +650,61 @@ export function InspectorDrawer({
                   </div>
                 )}
 
-                {/* Live ECharts Canvas (kept mounted per chart.id for universalTransition) */}
+                {/* Live ECharts Canvas (or Dropzone / Missing-Column Guidance in Your Data mode) */}
                 <div className="flex-1 min-h-[280px] min-[901px]:min-h-[320px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3.5">
-                  <EChartCanvas
-                    key={chart.id}
-                    option={chartOption}
-                    ariaLabel={
-                      activePreviewMode === 'compare' && comparisonScenario
-                        ? `${chart.name} ${comparisonSide === 'bad' ? 'bad' : 'good'} example: ${comparisonScenario[comparisonSide].label}`
-                        : `${chart.name} interactive preview: ${sampleDataset.title}`
-                    }
-                  />
+                  {activePreviewMode === 'data' && !uploadedData ? (
+                    <YourDataDropzone
+                      error={uploadError}
+                      onUploadData={handleUploadSuccess}
+                      onError={setUploadError}
+                      onDismissError={() => setUploadError(null)}
+                    />
+                  ) : activePreviewMode === 'data' &&
+                    (!mappingComplete || !chartOptionResult.option) ? (
+                    <div className="h-full min-h-[250px] rounded-[11px] border border-dashed border-[var(--border-strong)] bg-[var(--bg-canvas)]/45 px-5 py-6 flex flex-col items-center justify-center text-center gap-2">
+                      <span className="rounded-full border border-[var(--status-cond-border)] bg-[var(--status-cond-bg)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--status-cond-text)]">
+                        Column needed
+                      </span>
+                      <h3 className="m-0 text-[14.5px] font-semibold text-[var(--text-primary)]">
+                        {missingRequiredSlots.length > 0
+                          ? `Select a column for ${missingRequiredSlots
+                              .map((slot) => slot.label)
+                              .join(' and ')}`
+                          : 'Unable to preview with current column mapping'}
+                      </h3>
+                      <p className="m-0 max-w-[44ch] text-[12.5px] leading-[1.45] text-[var(--text-secondary)]">
+                        {missingRequiredSlots.length > 0
+                          ? `${chart.name} requires ${missingRequiredSlots
+                              .map((slot) => slot.label.toLowerCase())
+                              .join(
+                                ' and ',
+                              )} to plot your file. Choose a column from the dropdowns above, or pick a related chart on the right.`
+                          : (chartOptionResult.error ??
+                            'Try choosing a different column combination above.')}
+                      </p>
+                    </div>
+                  ) : (
+                    chartOptionResult.option && (
+                      <EChartCanvas
+                        key={chart.id}
+                        option={chartOptionResult.option}
+                        ariaLabel={
+                          activePreviewMode === 'data' && uploadedData
+                            ? `${chart.name} preview using ${uploadedData.profile.fileName}`
+                            : activePreviewMode === 'compare' &&
+                                comparisonScenario
+                              ? `${chart.name} ${comparisonSide === 'bad' ? 'bad' : 'good'} example: ${comparisonScenario[comparisonSide].label}`
+                              : `${chart.name} interactive preview: ${sampleDataset.title}`
+                        }
+                      />
+                    )
+                  )}
                 </div>
 
-                {/* Explore mode interactive data controls */}
-                {activePreviewMode === 'explore' &&
+                {/* Explore & Your Data interactive data controls */}
+                {(activePreviewMode === 'explore' ||
+                  (activePreviewMode === 'data' &&
+                    Boolean(chartOptionResult.option))) &&
                   (supportedControls.sort ||
                     supportedControls.topN ||
                     supportedControls.logScale) && (
@@ -516,10 +748,10 @@ export function InspectorDrawer({
                           <div className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5">
                             <button
                               type="button"
-                              aria-pressed={topN === null}
+                              aria-pressed={effectiveTopN === null}
                               onClick={() => setTopN(null)}
                               className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors cursor-pointer ${
-                                topN === null
+                                effectiveTopN === null
                                   ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium'
                                   : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
                               }`}
@@ -528,18 +760,18 @@ export function InspectorDrawer({
                             </button>
                             <button
                               type="button"
-                              disabled={sampleDataset.rows.length <= 4}
+                              disabled={!topNAllowed}
                               title={
-                                sampleDataset.rows.length <= 4
+                                !topNAllowed
                                   ? 'Already 4 or fewer categories'
                                   : 'Keep top 4 categories and group the rest into Other'
                               }
-                              aria-pressed={topN === 4}
+                              aria-pressed={effectiveTopN === 4}
                               onClick={() => setTopN(4)}
                               className={`px-2 py-0.5 rounded-[5px] text-[11.5px] transition-colors ${
-                                sampleDataset.rows.length <= 4
+                                !topNAllowed
                                   ? 'text-[var(--text-muted)] opacity-50 cursor-not-allowed'
-                                  : topN === 4
+                                  : effectiveTopN === 4
                                     ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] font-medium cursor-pointer'
                                     : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer'
                               }`}

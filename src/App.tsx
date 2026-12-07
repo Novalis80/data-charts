@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import type { UploadedDatasetSession } from './components/YourDataPanel';
 import { getAvailableCharts, getIntents } from './domain/knowledgeBase';
 import {
   countByStatus,
@@ -17,6 +18,8 @@ export function App() {
   const [filters, setFilters] =
     useState<DecisionFilterState>(DEFAULT_FILTER_STATE);
   const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
+  const [uploadedData, setUploadedData] =
+    useState<UploadedDatasetSession | null>(null);
 
   const evaluations = useMemo(
     () => evaluateCatalog(availableCharts, filters),
@@ -83,6 +86,9 @@ export function App() {
 
       <InspectorDrawer
         evaluation={selectedEvaluation}
+        uploadedData={uploadedData}
+        onUploadData={setUploadedData}
+        onClearData={() => setUploadedData(null)}
         onClose={() => setSelectedChartId(null)}
         onNavigateChart={setSelectedChartId}
       />
