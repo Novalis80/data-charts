@@ -32,8 +32,21 @@ export function getPhase1CoreCharts(): ChartDefinition[] {
   return knowledgeBase.charts.filter((chart) => chart.phase === 1);
 }
 
+const AVAILABLE_PHASE_4_CHART_IDS = new Set<string>([
+  'sankey-diagram',
+  'slope-chart',
+  'bump-chart',
+  'sunburst-chart',
+  'gauge-chart',
+  'streamgraph',
+  'candlestick-chart',
+  'population-pyramid',
+]);
+
 export function getAvailableCharts(): ChartDefinition[] {
-  return knowledgeBase.charts.filter((chart) => chart.phase <= 2);
+  return knowledgeBase.charts.filter(
+    (chart) => chart.phase <= 2 || AVAILABLE_PHASE_4_CHART_IDS.has(chart.id),
+  );
 }
 
 export function getChartById(id: string): ChartDefinition | undefined {

@@ -17,9 +17,9 @@ import { canUseLogScale, transformTabularDataset } from '../datasetTransforms';
 import { getAvailableCharts } from '../knowledgeBase';
 
 describe('Dataset Mapper & Role Slot Registry', () => {
-  it('registers role slots for all 23 interactive charts and guards prototype keys', () => {
+  it('registers role slots for all 31 interactive charts and guards prototype keys', () => {
     const available = getAvailableCharts();
-    expect(available).toHaveLength(23);
+    expect(available).toHaveLength(31);
 
     for (const chart of available) {
       const slots = getChartRoleSlots(chart.id);

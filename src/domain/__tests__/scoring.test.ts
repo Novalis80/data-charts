@@ -43,10 +43,10 @@ describe('Knowledge Base Loader', () => {
     expect(getPilotCharts()).toHaveLength(3);
   });
 
-  it('E2-01: loads all 23 available charts (phase <= 2) while keeping Phase 1 core (10) and pilot (3) intact', () => {
+  it('E2-01: loads all 31 available charts (phase <= 2 + 8 Phase 4 specialized) while keeping Phase 1 core (10) and pilot (3) intact', () => {
     const available = getAvailableCharts();
-    expect(available).toHaveLength(23);
-    expect(available.every((c) => c.phase <= 2)).toBe(true);
+    expect(available).toHaveLength(31);
+    expect(available.every((c) => c.phase <= 2 || c.phase === 4)).toBe(true);
     expect(getPhase1CoreCharts()).toHaveLength(10);
     expect(getPilotCharts()).toHaveLength(3);
 
@@ -422,7 +422,7 @@ describe('Decision Scoring Engine', () => {
       .map((r) => r.chart.id);
     expect(rankingRecIds).toContain('ordered-bar-chart');
     expect(rankingRecIds).toContain('dot-plot');
-    expect(ranking).toHaveLength(23);
+    expect(ranking).toHaveLength(31);
 
     const deviation = evaluateCatalog(available, {
       ...DEFAULT_FILTER_STATE,
@@ -433,7 +433,7 @@ describe('Decision Scoring Engine', () => {
       .map((r) => r.chart.id);
     expect(deviationRecIds).toContain('diverging-bar-chart');
     expect(deviationRecIds).toContain('waterfall-chart');
-    expect(deviation).toHaveLength(23);
+    expect(deviation).toHaveLength(31);
 
     const flow = evaluateCatalog(available, {
       ...DEFAULT_FILTER_STATE,
@@ -443,7 +443,8 @@ describe('Decision Scoring Engine', () => {
       .filter((r) => r.status === 'recommended')
       .map((r) => r.chart.id);
     expect(flowRecIds).toContain('funnel-chart');
-    expect(flow).toHaveLength(23);
+    expect(flowRecIds).toContain('sankey-diagram');
+    expect(flow).toHaveLength(31);
   });
 
   it('E2-03: marks radar-chart not-recommended on outliers/negatives and pie-chart not-recommended on medium categories', () => {

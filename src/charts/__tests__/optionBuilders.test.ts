@@ -404,8 +404,8 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
 
     expect(hasInteractiveChart('column-chart')).toBe(true);
     expect(hasInteractiveChart('dot-plot')).toBe(true);
+    expect(hasInteractiveChart('sankey-diagram')).toBe(true);
     expect(hasInteractiveChart('violin-plot')).toBe(false);
-    expect(hasInteractiveChart('sankey-diagram')).toBe(false);
     expect(hasInteractiveChart('non-existent-chart')).toBe(false);
     expect(hasInteractiveChart('toString')).toBe(false);
     expect(getSampleDatasetForChart('toString')).toBeUndefined();
@@ -628,9 +628,9 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
     expect(tactileCobaltTheme.logAxis).toEqual(tactileCobaltTheme.valueAxis);
   });
 
-  it('E2-04: marks all 23 available charts interactive with valid sample datasets and option builders', () => {
+  it('E2-04: marks all 31 available charts interactive with valid sample datasets and option builders', () => {
     const availableCharts = getAvailableCharts();
-    expect(availableCharts).toHaveLength(23);
+    expect(availableCharts).toHaveLength(31);
 
     for (const chart of availableCharts) {
       expect(hasInteractiveChart(chart.id)).toBe(true);
@@ -788,9 +788,9 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
     ).toThrow(/missing required column role "target"/i);
   });
 
-  it('E2-08: provides valid single-dataset Bad vs. Good scenarios for all 23 available charts with universalTransition and reducedMotion', () => {
+  it('E2-08: provides valid single-dataset Bad vs. Good scenarios for all 31 available charts with universalTransition and reducedMotion', () => {
     const availableCharts = getAvailableCharts();
-    expect(availableCharts).toHaveLength(23);
+    expect(availableCharts).toHaveLength(31);
 
     for (const chart of availableCharts) {
       const scenario = getComparisonScenario(chart.id);

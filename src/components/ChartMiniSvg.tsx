@@ -839,6 +839,188 @@ export function ChartMiniSvg({ chartId, className = '' }: ChartMiniSvgProps) {
         </svg>
       );
 
+    case 'sankey-diagram':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          {/* Flows */}
+          <path d="M36 28 C82 28 84 36 116 36" stroke="var(--c1)" strokeWidth="14" strokeOpacity="0.35" />
+          <path d="M36 62 C82 62 84 48 116 48" stroke="var(--c2)" strokeWidth="10" strokeOpacity="0.35" />
+          <path d="M36 84 C82 84 84 78 116 78" stroke="var(--c3)" strokeWidth="8" strokeOpacity="0.35" />
+          <path d="M126 38 C164 38 166 28 204 28" stroke="var(--c1)" strokeWidth="12" strokeOpacity="0.4" />
+          <path d="M126 52 C164 52 166 64 204 64" stroke="var(--c2)" strokeWidth="10" strokeOpacity="0.38" />
+          <path d="M126 80 C164 80 166 86 204 86" stroke="var(--c5)" strokeWidth="7" strokeOpacity="0.38" />
+          {/* Nodes */}
+          <rect x="26" y="18" width="10" height="24" rx="2" fill="var(--c1)" />
+          <rect x="26" y="52" width="10" height="18" rx="2" fill="var(--c2)" />
+          <rect x="26" y="76" width="10" height="16" rx="2" fill="var(--c3)" />
+          <rect x="116" y="26" width="10" height="34" rx="2" fill="var(--c1)" />
+          <rect x="116" y="68" width="10" height="22" rx="2" fill="var(--c3)" />
+          <rect x="204" y="18" width="10" height="22" rx="2" fill="var(--c2)" />
+          <rect x="204" y="52" width="10" height="22" rx="2" fill="var(--c1)" />
+          <rect x="204" y="80" width="10" height="14" rx="2" fill="var(--c5)" />
+        </svg>
+      );
+
+    case 'slope-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="60" y1="16" x2="60" y2="94" stroke="var(--chart-axis)" />
+          <line x1="180" y1="16" x2="180" y2="94" stroke="var(--chart-axis)" />
+          <line x1="60" y1="74" x2="180" y2="30" stroke="var(--c2)" strokeWidth="2.6" strokeLinecap="round" />
+          <line x1="60" y1="28" x2="180" y2="62" stroke="var(--c5)" strokeWidth="2.4" strokeLinecap="round" />
+          <line x1="60" y1="44" x2="180" y2="42" stroke="var(--c1)" strokeWidth="1.8" strokeOpacity="0.6" strokeLinecap="round" />
+          <line x1="60" y1="84" x2="180" y2="80" stroke="var(--c3)" strokeWidth="1.6" strokeOpacity="0.5" strokeLinecap="round" />
+          <circle cx="60" cy="74" r="4" fill="var(--c2)" />
+          <circle cx="180" cy="30" r="4" fill="var(--c2)" />
+          <circle cx="60" cy="28" r="4" fill="var(--c5)" />
+          <circle cx="180" cy="62" r="4" fill="var(--c5)" />
+          <circle cx="60" cy="44" r="3" fill="var(--c1)" />
+          <circle cx="180" cy="42" r="3" fill="var(--c1)" />
+        </svg>
+      );
+
+    case 'bump-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <path d="M28 82 C68 82 82 56 120 56 C158 56 172 24 212 24" stroke="var(--c2)" strokeWidth="2.8" strokeLinecap="round" />
+          <path d="M28 24 C68 24 82 24 120 24 C158 24 172 50 212 50" stroke="var(--c1)" strokeWidth="2.4" strokeLinecap="round" />
+          <path d="M28 52 C68 52 82 80 120 80 C158 80 172 80 212 80" stroke="var(--c3)" strokeWidth="2" strokeOpacity="0.7" strokeLinecap="round" />
+          {[
+            { x: 28, y: 82, c: 'var(--c2)' },
+            { x: 120, y: 56, c: 'var(--c2)' },
+            { x: 212, y: 24, c: 'var(--c2)' },
+            { x: 28, y: 24, c: 'var(--c1)' },
+            { x: 120, y: 24, c: 'var(--c1)' },
+            { x: 212, y: 50, c: 'var(--c1)' },
+            { x: 28, y: 52, c: 'var(--c3)' },
+            { x: 120, y: 80, c: 'var(--c3)' },
+            { x: 212, y: 80, c: 'var(--c3)' },
+          ].map((pt) => (
+            <circle key={`${pt.x}-${pt.y}`} cx={pt.x} cy={pt.y} r="4" fill={pt.c} />
+          ))}
+        </svg>
+      );
+
+    case 'sunburst-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          {/* Outer ring */}
+          <circle cx="120" cy="55" r="38" stroke="var(--c1)" strokeWidth="11" strokeDasharray="88 152" strokeDashoffset="0" opacity="0.72" />
+          <circle cx="120" cy="55" r="38" stroke="var(--c2)" strokeWidth="11" strokeDasharray="68 172" strokeDashoffset="-92" opacity="0.72" />
+          <circle cx="120" cy="55" r="38" stroke="var(--c3)" strokeWidth="11" strokeDasharray="72 168" strokeDashoffset="-164" opacity="0.72" />
+          {/* Inner ring */}
+          <circle cx="120" cy="55" r="23" stroke="var(--c1)" strokeWidth="12" strokeDasharray="56 90" strokeDashoffset="0" />
+          <circle cx="120" cy="55" r="23" stroke="var(--c2)" strokeWidth="12" strokeDasharray="42 104" strokeDashoffset="-59" />
+          <circle cx="120" cy="55" r="23" stroke="var(--c3)" strokeWidth="12" strokeDasharray="42 104" strokeDashoffset="-104" />
+        </svg>
+      );
+
+    case 'gauge-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          {/* Track */}
+          <path d="M58 84 A64 64 0 1 1 182 84" stroke="var(--chart-grid)" strokeWidth="12" strokeLinecap="round" />
+          {/* Active progress */}
+          <path d="M58 84 A64 64 0 0 1 168 38" stroke="var(--c1)" strokeWidth="12" strokeLinecap="round" />
+          {/* Target tick */}
+          <line x1="170" y1="30" x2="178" y2="23" stroke="var(--c2)" strokeWidth="2.5" strokeLinecap="round" />
+          {/* Needle */}
+          <line x1="120" y1="74" x2="156" y2="44" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="120" cy="74" r="5.5" fill="var(--text-primary)" />
+        </svg>
+      );
+
+    case 'streamgraph':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <path d="M22 52 C62 34 102 22 142 30 C182 38 202 24 220 32 L220 56 C198 52 178 60 142 54 C102 48 62 56 22 60 Z" fill="var(--c1)" fillOpacity="0.8" />
+          <path d="M22 60 C62 56 102 48 142 54 C178 60 198 52 220 56 L220 74 C196 78 174 70 142 74 C102 78 62 72 22 70 Z" fill="var(--c2)" fillOpacity="0.78" />
+          <path d="M22 70 C62 72 102 78 142 74 C174 70 196 78 220 74 L220 88 C194 94 166 86 142 90 C102 96 62 84 22 80 Z" fill="var(--c3)" fillOpacity="0.72" />
+        </svg>
+      );
+
+    case 'candlestick-chart':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="20" y1="92" x2="222" y2="92" stroke="var(--chart-axis)" />
+          {[
+            { x: 40, top: 44, bot: 72, wTop: 34, wBot: 82, up: true },
+            { x: 74, top: 38, bot: 58, wTop: 28, wBot: 68, up: false },
+            { x: 108, top: 32, bot: 62, wTop: 22, wBot: 70, up: true },
+            { x: 142, top: 40, bot: 66, wTop: 30, wBot: 78, up: false },
+            { x: 176, top: 24, bot: 52, wTop: 16, wBot: 60, up: true },
+            { x: 206, top: 18, bot: 42, wTop: 12, wBot: 50, up: true },
+          ].map((c) => {
+            const color = c.up ? 'var(--c2)' : 'var(--c5)';
+            return (
+              <g key={c.x}>
+                <line x1={c.x} y1={c.wTop} x2={c.x} y2={c.wBot} stroke={color} strokeWidth="2" />
+                <rect x={c.x - 7} y={c.top} width="14" height={c.bot - c.top} rx="2" fill={color} />
+              </g>
+            );
+          })}
+        </svg>
+      );
+
+    case 'population-pyramid':
+      return (
+        <svg
+          viewBox="0 0 240 110"
+          fill="none"
+          aria-hidden="true"
+          className={`w-full h-full block ${className}`}
+        >
+          <line x1="120" y1="14" x2="120" y2="96" stroke="var(--chart-axis)" />
+          {[
+            { y: 18, l: 24, r: 34 },
+            { y: 33, l: 42, r: 58 },
+            { y: 48, l: 68, r: 78 },
+            { y: 63, l: 84, r: 66 },
+            { y: 78, l: 56, r: 38 },
+          ].map((row) => (
+            <g key={row.y}>
+              <rect x={120 - row.l} y={row.y} width={row.l} height="10" rx="2" fill="var(--c1)" />
+              <rect x="120" y={row.y} width={row.r} height="10" rx="2" fill="var(--c2)" />
+            </g>
+          ))}
+        </svg>
+      );
+
     default:
       return (
         <svg

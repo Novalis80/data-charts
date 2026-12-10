@@ -1,6 +1,16 @@
 import type { ChartBuildOverrides } from '../charts/optionBuilders';
 import type { TabularDataset } from '../domain/dataset';
 import type { DatasetTransformOptions } from '../domain/datasetTransforms';
+import {
+  BUMP_CHART_DATASET,
+  CANDLESTICK_CHART_DATASET,
+  GAUGE_CHART_DATASET,
+  POPULATION_PYRAMID_DATASET,
+  SANKEY_DIAGRAM_DATASET,
+  SLOPE_CHART_DATASET,
+  STREAMGRAPH_DATASET,
+  SUNBURST_CHART_DATASET,
+} from './sampleDatasets';
 
 export interface ComparisonVariantSpec {
   chartId: string;
@@ -1137,6 +1147,153 @@ export const COMPARISON_SCENARIOS: Record<string, ComparisonScenario> = {
       label: 'Ordered conversion funnel',
       explanation:
         'Stepping sequentially from top to bottom honestly shows progressive drop-off between onboarding stages without falsely summing subsets.',
+    },
+  },
+  'sankey-diagram': {
+    id: 'compare-sankey-diagram',
+    chartId: 'sankey-diagram',
+    title: 'Sparse source-target matrix vs. directional flow',
+    dataset: SANKEY_DIAGRAM_DATASET,
+    bad: {
+      chartId: 'heatmap',
+      label: 'Sparse source × target heatmap',
+      explanation:
+        'A matrix grid leaves most cells blank and breaks multi-step journeys apart, hiding how acquisition volume flows through activation into paid plans.',
+    },
+    good: {
+      chartId: 'sankey-diagram',
+      label: '3-stage Sankey flow',
+      explanation:
+        'Proportional ribbons connect stages left to right so you immediately see where volume splits, converts, or drops off.',
+    },
+  },
+  'slope-chart': {
+    id: 'compare-slope-chart',
+    chartId: 'slope-chart',
+    title: 'Grouped bars vs. direct before-and-after slopes',
+    dataset: SLOPE_CHART_DATASET,
+    bad: {
+      chartId: 'grouped-bar-chart',
+      label: 'Grouped 2024 vs. 2025 bars',
+      explanation:
+        'Side-by-side bars force your eye to jump between pairs to judge direction and hide rank crossovers between segments.',
+    },
+    good: {
+      chartId: 'slope-chart',
+      label: 'Spotlighted slope chart',
+      explanation:
+        'Connecting 2024 straight to 2025 makes upward climbers (Startups) and downward sliders (Design Agencies) unmistakable at a glance.',
+      overrides: {
+        spotlightSeries: ['Startups', 'Design Agencies'],
+      },
+    },
+  },
+  'bump-chart': {
+    id: 'compare-bump-chart',
+    chartId: 'bump-chart',
+    title: 'Uninverted rank line vs. top-down bump chart',
+    dataset: BUMP_CHART_DATASET,
+    bad: {
+      chartId: 'line-chart',
+      label: 'Standard bottom-up line chart',
+      explanation:
+        'Putting Rank #1 at the bottom makes the rising winner (Workflows) look like it is crashing downward.',
+    },
+    good: {
+      chartId: 'bump-chart',
+      label: 'Inverted top-down bump chart',
+      explanation:
+        'Placing #1 at the top aligns visual height with rank so crossovers and leaders read intuitively.',
+    },
+  },
+  'sunburst-chart': {
+    id: 'compare-sunburst-chart',
+    chartId: 'sunburst-chart',
+    title: 'Flattened pie slices vs. 2-level hierarchy',
+    dataset: SUNBURST_CHART_DATASET,
+    bad: {
+      chartId: 'pie-chart',
+      label: 'Flat 8-slice pie chart',
+      explanation:
+        'Flattening every service into one ring erases which department owns which spend and clutters the circle with eight small slices.',
+    },
+    good: {
+      chartId: 'sunburst-chart',
+      label: '2-ring hierarchical sunburst',
+      explanation:
+        'Inner rings summarize department totals while outer rings break out individual services in the same color family.',
+    },
+  },
+  'gauge-chart': {
+    id: 'compare-gauge-chart',
+    chartId: 'gauge-chart',
+    title: 'Space-hungry speedometer vs. compact bullet KPI',
+    dataset: GAUGE_CHART_DATASET,
+    bad: {
+      chartId: 'gauge-chart',
+      label: 'Oversized single-value gauge',
+      explanation:
+        'A speedometer consumes a large block of dashboard space for one number and hides whether 82% beat or missed the 85% target.',
+    },
+    good: {
+      chartId: 'bullet-chart',
+      label: 'Compact bullet chart with target',
+      explanation:
+        'A linear bullet bar communicates the exact same KPI in a fraction of the space with an explicit 85% target line.',
+    },
+  },
+  streamgraph: {
+    id: 'compare-streamgraph',
+    chartId: 'streamgraph',
+    title: 'Tangled lines vs. centered organic stream',
+    dataset: STREAMGRAPH_DATASET,
+    bad: {
+      chartId: 'line-chart',
+      label: 'Overlapping multi-line chart',
+      explanation:
+        'When your story is macro ebb-and-flow across topics rather than exact point readings, crossing lines add visual noise.',
+    },
+    good: {
+      chartId: 'streamgraph',
+      label: 'Centered streamgraph waves',
+      explanation:
+        'Flowing stacked ribbons around a centered baseline highlight seasonal surges and overall topic momentum effortlessly.',
+    },
+  },
+  'candlestick-chart': {
+    id: 'compare-candlestick-chart',
+    chartId: 'candlestick-chart',
+    title: 'Single-price line vs. full OHLC candlesticks',
+    dataset: CANDLESTICK_CHART_DATASET,
+    bad: {
+      chartId: 'line-chart',
+      label: 'Open-price-only line chart',
+      explanation:
+        'Plotting a single number per session hides intraday swings, reversals, and how wide each day’s trading range really was.',
+    },
+    good: {
+      chartId: 'candlestick-chart',
+      label: 'OHLC candlestick chart',
+      explanation:
+        'Bodies show open-to-close direction (green up, rose down) while wicks expose the full daily high-to-low volatility.',
+    },
+  },
+  'population-pyramid': {
+    id: 'compare-population-pyramid',
+    chartId: 'population-pyramid',
+    title: 'One-sided stacked bar vs. mirrored pyramid',
+    dataset: POPULATION_PYRAMID_DATASET,
+    bad: {
+      chartId: 'stacked-bar-chart',
+      label: 'One-sided stacked bar chart',
+      explanation:
+        'Stacking Desktop on top of Mobile forces Desktop bars to start at shifting baselines, hiding how age skews differ between platforms.',
+    },
+    good: {
+      chartId: 'population-pyramid',
+      label: 'Mirrored population pyramid',
+      explanation:
+        'Anchoring both platforms at a shared center zero line makes the younger Mobile skew vs. older Desktop skew jump out immediately.',
     },
   },
 };

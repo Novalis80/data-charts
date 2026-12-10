@@ -776,6 +776,213 @@ export const FUNNEL_CHART_DATASET: TabularDataset = {
   ],
 };
 
+export const SANKEY_DIAGRAM_DATASET: TabularDataset = {
+  id: 'sample-sankey-user-flow',
+  title: 'Acquisition to active workspace flow',
+  description:
+    'Three-stage user journey showing where acquisition volume converts versus drops off.',
+  columns: [
+    { key: 'source', label: 'From', role: 'category-x', type: 'string' },
+    { key: 'target', label: 'To', role: 'category-y', type: 'string' },
+    { key: 'users', label: 'Users', role: 'value', type: 'number', unit: 'users' },
+  ],
+  rows: [
+    { source: 'Organic Search', target: 'Sign-Up', users: 420 },
+    { source: 'Product Hunt', target: 'Sign-Up', users: 240 },
+    { source: 'Referrals', target: 'Sign-Up', users: 180 },
+    { source: 'Sign-Up', target: 'Active Team', users: 460 },
+    { source: 'Sign-Up', target: 'Solo Explorer', users: 230 },
+    { source: 'Sign-Up', target: 'Churned Day 7', users: 150 },
+    { source: 'Active Team', target: 'Paid Plan', users: 290 },
+    { source: 'Active Team', target: 'Free Forever', users: 170 },
+    { source: 'Solo Explorer', target: 'Paid Plan', users: 75 },
+    { source: 'Solo Explorer', target: 'Free Forever', users: 155 },
+  ],
+};
+
+export const SLOPE_CHART_DATASET: TabularDataset = {
+  id: 'sample-slope-channel-shift',
+  title: 'Retention rate shift from 2024 to 2025',
+  description:
+    'Two-period comparison across five customer segments showing which segments climbed versus slipped.',
+  columns: [
+    { key: 'segment', label: 'Segment', role: 'category', type: 'string' },
+    { key: 'period', label: 'Year', role: 'series', type: 'string' },
+    { key: 'retention', label: 'Retention', role: 'value', type: 'number', unit: '%' },
+  ],
+  rows: [
+    { segment: 'Enterprise', period: '2024', retention: 84 },
+    { segment: 'Enterprise', period: '2025', retention: 91 },
+    { segment: 'Mid-Market', period: '2024', retention: 79 },
+    { segment: 'Mid-Market', period: '2025', retention: 86 },
+    { segment: 'Design Agencies', period: '2024', retention: 76 },
+    { segment: 'Design Agencies', period: '2025', retention: 68 },
+    { segment: 'Startups', period: '2024', retention: 64 },
+    { segment: 'Startups', period: '2025', retention: 74 },
+    { segment: 'Solo Makers', period: '2024', retention: 58 },
+    { segment: 'Solo Makers', period: '2025', retention: 55 },
+  ],
+};
+
+export const BUMP_CHART_DATASET: TabularDataset = {
+  id: 'sample-bump-framework-rank',
+  title: 'Quarterly feature adoption rank (1 = highest)',
+  description:
+    'Rank trajectory across five quarters showing how Workflows overtook Exports while Legacy Reports dropped.',
+  columns: [
+    { key: 'quarter', label: 'Quarter', role: 'time', type: 'date' },
+    { key: 'feature', label: 'Feature', role: 'series', type: 'string' },
+    { key: 'rank', label: 'Rank', role: 'value', type: 'number' },
+  ],
+  rows: [
+    { quarter: 'Q1', feature: 'Workflows', rank: 4 },
+    { quarter: 'Q2', feature: 'Workflows', rank: 3 },
+    { quarter: 'Q3', feature: 'Workflows', rank: 2 },
+    { quarter: 'Q4', feature: 'Workflows', rank: 1 },
+    { quarter: 'Q1', feature: 'Dashboards', rank: 1 },
+    { quarter: 'Q2', feature: 'Dashboards', rank: 1 },
+    { quarter: 'Q3', feature: 'Dashboards', rank: 1 },
+    { quarter: 'Q4', feature: 'Dashboards', rank: 2 },
+    { quarter: 'Q1', feature: 'Exports', rank: 2 },
+    { quarter: 'Q2', feature: 'Exports', rank: 2 },
+    { quarter: 'Q3', feature: 'Exports', rank: 3 },
+    { quarter: 'Q4', feature: 'Exports', rank: 3 },
+    { quarter: 'Q1', feature: 'Alerts', rank: 3 },
+    { quarter: 'Q2', feature: 'Alerts', rank: 4 },
+    { quarter: 'Q3', feature: 'Alerts', rank: 4 },
+    { quarter: 'Q4', feature: 'Alerts', rank: 4 },
+    { quarter: 'Q1', feature: 'Legacy Reports', rank: 5 },
+    { quarter: 'Q2', feature: 'Legacy Reports', rank: 5 },
+    { quarter: 'Q3', feature: 'Legacy Reports', rank: 5 },
+    { quarter: 'Q4', feature: 'Legacy Reports', rank: 5 },
+  ],
+};
+
+export const SUNBURST_CHART_DATASET: TabularDataset = {
+  id: 'sample-sunburst-cloud-spend',
+  title: 'Cloud infrastructure spend by department & service',
+  description:
+    'Two-level hierarchy showing how compute, storage, and AI budgets break down across teams.',
+  columns: [
+    { key: 'department', label: 'Department', role: 'group', type: 'string' },
+    { key: 'service', label: 'Service', role: 'category', type: 'string' },
+    { key: 'spend', label: 'Monthly Spend', role: 'value', type: 'number', unit: 'k$' },
+  ],
+  rows: [
+    { department: 'Platform', service: 'Compute', spend: 42 },
+    { department: 'Platform', service: 'Databases', spend: 28 },
+    { department: 'Platform', service: 'CDN & Edge', spend: 14 },
+    { department: 'Data & AI', service: 'Warehousing', spend: 31 },
+    { department: 'Data & AI', service: 'Inference', spend: 24 },
+    { department: 'Data & AI', service: 'Pipelines', spend: 12 },
+    { department: 'Product', service: 'Observability', spend: 16 },
+    { department: 'Product', service: 'Search Index', spend: 11 },
+  ],
+};
+
+export const GAUGE_CHART_DATASET: TabularDataset = {
+  id: 'sample-gauge-sla-score',
+  title: 'Monthly uptime SLA health score',
+  description:
+    'Single bounded KPI percentage (0–100%) measuring current operational health against an 85% target.',
+  columns: [
+    { key: 'metric', label: 'Metric', role: 'category', type: 'string' },
+    { key: 'score', label: 'SLA Health', role: 'value', type: 'number', unit: '%' },
+    { key: 'target', label: 'Target', role: 'target', type: 'number', unit: '%' },
+  ],
+  rows: [{ metric: 'SLA Health', score: 82, target: 85 }],
+};
+
+export const STREAMGRAPH_DATASET: TabularDataset = {
+  id: 'sample-streamgraph-topic-waves',
+  title: 'Monthly community posts by topic',
+  description:
+    'Five overlapping topic streams flowing organically around a centered baseline to reveal seasonal waves.',
+  columns: [
+    { key: 'month', label: 'Month', role: 'time', type: 'date' },
+    { key: 'topic', label: 'Topic', role: 'series', type: 'string' },
+    { key: 'posts', label: 'Posts', role: 'value', type: 'number', unit: 'posts' },
+  ],
+  rows: [
+    { month: '2025-01-01', topic: 'Design Systems', posts: 42 },
+    { month: '2025-02-01', topic: 'Design Systems', posts: 54 },
+    { month: '2025-03-01', topic: 'Design Systems', posts: 68 },
+    { month: '2025-04-01', topic: 'Design Systems', posts: 61 },
+    { month: '2025-05-01', topic: 'Design Systems', posts: 74 },
+    { month: '2025-06-01', topic: 'Design Systems', posts: 82 },
+    { month: '2025-01-01', topic: 'Data Viz', posts: 28 },
+    { month: '2025-02-01', topic: 'Data Viz', posts: 36 },
+    { month: '2025-03-01', topic: 'Data Viz', posts: 58 },
+    { month: '2025-04-01', topic: 'Data Viz', posts: 72 },
+    { month: '2025-05-01', topic: 'Data Viz', posts: 64 },
+    { month: '2025-06-01', topic: 'Data Viz', posts: 79 },
+    { month: '2025-01-01', topic: 'Accessibility', posts: 34 },
+    { month: '2025-02-01', topic: 'Accessibility', posts: 38 },
+    { month: '2025-03-01', topic: 'Accessibility', posts: 41 },
+    { month: '2025-04-01', topic: 'Accessibility', posts: 49 },
+    { month: '2025-05-01', topic: 'Accessibility', posts: 56 },
+    { month: '2025-06-01', topic: 'Accessibility', posts: 52 },
+    { month: '2025-01-01', topic: 'Performance', posts: 48 },
+    { month: '2025-02-01', topic: 'Performance', posts: 44 },
+    { month: '2025-03-01', topic: 'Performance', posts: 39 },
+    { month: '2025-04-01', topic: 'Performance', posts: 35 },
+    { month: '2025-05-01', topic: 'Performance', posts: 42 },
+    { month: '2025-06-01', topic: 'Performance', posts: 46 },
+  ],
+};
+
+export const CANDLESTICK_CHART_DATASET: TabularDataset = {
+  id: 'sample-candlestick-price-range',
+  title: 'Daily index open / high / low / close (2 weeks)',
+  description:
+    'Ten trading sessions showing intraday volatility wicks alongside opening and closing price direction.',
+  columns: [
+    { key: 'day', label: 'Session', role: 'time', type: 'date' },
+    { key: 'open', label: 'Open', role: 'value', type: 'number', unit: 'pts' },
+    { key: 'close', label: 'Close', role: 'target', type: 'number', unit: 'pts' },
+    { key: 'low', label: 'Low', role: 'numeric-x', type: 'number', unit: 'pts' },
+    { key: 'high', label: 'High', role: 'numeric-y', type: 'number', unit: 'pts' },
+  ],
+  rows: [
+    { day: 'May 01', open: 142, close: 148, low: 139, high: 151 },
+    { day: 'May 02', open: 148, close: 145, low: 141, high: 152 },
+    { day: 'May 05', open: 145, close: 153, low: 144, high: 156 },
+    { day: 'May 06', open: 153, close: 159, low: 150, high: 163 },
+    { day: 'May 07', open: 159, close: 154, low: 149, high: 162 },
+    { day: 'May 08', open: 154, close: 149, low: 145, high: 157 },
+    { day: 'May 09', open: 149, close: 156, low: 147, high: 160 },
+    { day: 'May 12', open: 156, close: 164, low: 154, high: 168 },
+    { day: 'May 13', open: 164, close: 161, low: 157, high: 167 },
+    { day: 'May 14', open: 161, close: 169, low: 160, high: 173 },
+  ],
+};
+
+export const POPULATION_PYRAMID_DATASET: TabularDataset = {
+  id: 'sample-pyramid-age-cohort',
+  title: 'Active users by age bracket & platform',
+  description:
+    'Mirrored horizontal bars comparing Mobile vs. Desktop user counts across six age cohorts.',
+  columns: [
+    { key: 'bracket', label: 'Age Bracket', role: 'category', type: 'string' },
+    { key: 'platform', label: 'Platform', role: 'series', type: 'string' },
+    { key: 'users', label: 'Users', role: 'value', type: 'number', unit: 'k' },
+  ],
+  rows: [
+    { bracket: '18–24', platform: 'Mobile', users: 42 },
+    { bracket: '18–24', platform: 'Desktop', users: 19 },
+    { bracket: '25–34', platform: 'Mobile', users: 64 },
+    { bracket: '25–34', platform: 'Desktop', users: 51 },
+    { bracket: '35–44', platform: 'Mobile', users: 48 },
+    { bracket: '35–44', platform: 'Desktop', users: 58 },
+    { bracket: '45–54', platform: 'Mobile', users: 31 },
+    { bracket: '45–54', platform: 'Desktop', users: 44 },
+    { bracket: '55–64', platform: 'Mobile', users: 18 },
+    { bracket: '55–64', platform: 'Desktop', users: 29 },
+    { bracket: '65+', platform: 'Mobile', users: 9 },
+    { bracket: '65+', platform: 'Desktop', users: 16 },
+  ],
+};
+
 export const PILOT_SAMPLE_DATASETS: Record<string, TabularDataset> = {
   'bar-chart': BAR_CHART_DATASET,
   'line-chart': LINE_CHART_DATASET,
@@ -808,6 +1015,15 @@ export const AVAILABLE_SAMPLE_DATASETS: Record<string, TabularDataset> = {
   'diverging-stacked-bar-chart': DIVERGING_STACKED_BAR_CHART_DATASET,
   'waterfall-chart': WATERFALL_CHART_DATASET,
   'funnel-chart': FUNNEL_CHART_DATASET,
+  // Phase 4 specialized charts
+  'sankey-diagram': SANKEY_DIAGRAM_DATASET,
+  'slope-chart': SLOPE_CHART_DATASET,
+  'bump-chart': BUMP_CHART_DATASET,
+  'sunburst-chart': SUNBURST_CHART_DATASET,
+  'gauge-chart': GAUGE_CHART_DATASET,
+  streamgraph: STREAMGRAPH_DATASET,
+  'candlestick-chart': CANDLESTICK_CHART_DATASET,
+  'population-pyramid': POPULATION_PYRAMID_DATASET,
 };
 
 export function getSampleDatasetForChart(

@@ -279,6 +279,53 @@ export const CHART_ROLE_SLOTS: Record<string, ChartRoleSlot[]> = {
   'diverging-stacked-bar-chart': CATEGORY_SERIES_VALUE_SLOTS,
   'waterfall-chart': CATEGORY_VALUE_SLOTS,
   'funnel-chart': CATEGORY_VALUE_SLOTS,
+  // Phase 4 specialized charts
+  'sankey-diagram': [
+    {
+      role: 'category-x',
+      label: 'Source node',
+      required: true,
+      acceptedTypes: ['string'],
+    },
+    {
+      role: 'category-y',
+      label: 'Target node',
+      required: true,
+      acceptedTypes: ['string'],
+    },
+    {
+      role: 'value',
+      label: 'Flow value',
+      required: true,
+      acceptedTypes: ['number'],
+    },
+  ],
+  'slope-chart': CATEGORY_SERIES_VALUE_SLOTS,
+  'bump-chart': TIME_VALUE_OPTIONAL_SERIES_SLOTS,
+  'sunburst-chart': [
+    {
+      role: 'category',
+      label: 'Item',
+      required: true,
+      acceptedTypes: ['string'],
+    },
+    {
+      role: 'group',
+      label: 'Parent group',
+      required: true,
+      acceptedTypes: ['string'],
+    },
+    {
+      role: 'value',
+      label: 'Value',
+      required: true,
+      acceptedTypes: ['number'],
+    },
+  ],
+  'gauge-chart': CATEGORY_VALUE_SLOTS,
+  streamgraph: TIME_VALUE_OPTIONAL_SERIES_SLOTS,
+  'candlestick-chart': TIME_VALUE_OPTIONAL_SERIES_SLOTS,
+  'population-pyramid': CATEGORY_SERIES_VALUE_SLOTS,
 };
 
 export function getChartRoleSlots(chartId: string): ChartRoleSlot[] {
