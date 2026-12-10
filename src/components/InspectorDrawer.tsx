@@ -67,6 +67,7 @@ interface InspectorDrawerProps {
   evaluation: ChartEvaluation | null;
   availableCharts: ChartDefinition[];
   uploadedData: UploadedDatasetSession | null;
+  initialPreviewMode?: 'explore' | 'data';
   onUploadData: (session: UploadedDatasetSession) => void;
   onClearData: () => void;
   onApplyDataToGallery: () => void;
@@ -81,6 +82,7 @@ export function InspectorDrawer({
   evaluation,
   availableCharts,
   uploadedData,
+  initialPreviewMode = 'explore',
   onUploadData,
   onClearData,
   onApplyDataToGallery,
@@ -129,7 +131,11 @@ export function InspectorDrawer({
       if (
         !(previewMode === 'data' && uploadedData !== null && chartId !== null)
       ) {
-        setPreviewMode('explore');
+        setPreviewMode(
+          chartId !== null && initialPreviewMode === 'data'
+            ? 'data'
+            : 'explore',
+        );
       }
       setComparisonSide('bad');
       setSortOrder('none');

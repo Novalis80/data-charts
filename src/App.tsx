@@ -3,7 +3,10 @@ import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import type { UploadedDatasetSession } from './components/YourDataPanel';
-import { deriveFilterStateFromProfile } from './domain/datasetMapper';
+import {
+  deriveFilterStateFromProfile,
+  recommendChartsForProfile,
+} from './domain/datasetMapper';
 import { getAvailableCharts, getIntents } from './domain/knowledgeBase';
 import {
   countByStatus,
@@ -19,10 +22,15 @@ export function App() {
   const [filters, setFilters] =
     useState<DecisionFilterState>(DEFAULT_FILTER_STATE);
   const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
+  const [inspectorInitialMode, setInspectorInitialMode] = useState<
+    'explore' | 'data'
+  >('explore');
+  const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [uploadedData, setUploadedData] =
     useState<UploadedDatasetSession | null>(null);
   const [galleryApplied, setGalleryApplied] = useState(false);
   const appliedTimerRef = useRef<number | null>(null);
+  const feedbackCloseBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setGalleryApplied(false);
@@ -39,6 +47,19 @@ export function App() {
       }
     };
   }, []);
+
+  useEffect(() => {
+    if (!feedbackOpen) return undefined;
+    feedbackCloseBtnRef.current?.focus();
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setFeedbackOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [feedbackOpen]);
 
   const evaluations = useMemo(
     () => evaluateCatalog(availableCharts, filters),
@@ -79,6 +100,30 @@ export function App() {
     setUploadedData(null);
   };
 
+  const handleOpenMyData = () => {
+    const recommendedId = uploadedData
+      ? recommendChartsForProfile(uploadedData.profile, {
+          charts: availableCharts,
+          limit: 1,
+        })[0]?.chart.id
+      : undefined;
+    const targetId =
+      recommendedId ?? evaluations[0]?.chart.id ?? availableCharts[0]?.id ?? null;
+    if (!targetId) return;
+    setInspectorInitialMode('data');
+    setSelectedChartId(targetId);
+  };
+
+  const handleSelectGalleryChart = (chartId: string) => {
+    setInspectorInitialMode('explore');
+    setSelectedChartId(chartId);
+  };
+
+  const handleCloseInspector = () => {
+    setSelectedChartId(null);
+    setInspectorInitialMode('explore');
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Signature 90° rotated architectural brand rail (desktop >= 1280px) */}
@@ -101,6 +146,63 @@ export function App() {
               which ones break.
             </p>
           </div>
+          <nav
+            aria-label="Quick actions"
+            className="flex items-center gap-2 shrink-0"
+          >
+            <button
+              type="button"
+              onClick={handleOpenMyData}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12.5px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path
+                  d="M8 11V3.5M8 3.5L5 6.5M8 3.5L11 6.5M2.75 11.5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H12.25C12.8 13.25 13.25 12.8 13.25 12.25V11.5"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>My Data</span>
+              {uploadedData && (
+                <span
+                  aria-hidden="true"
+                  className="w-1.5 h-1.5 rounded-full bg-[var(--status-rec-text)]"
+                />
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[12.5px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors cursor-pointer"
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path
+                  d="M3 3.75C3 3.2 3.45 2.75 4 2.75H12C12.55 2.75 13 3.2 13 3.75V9.75C13 10.3 12.55 10.75 12 10.75H6.5L3.75 13.25V10.75H4C3.45 10.75 3 10.3 3 9.75V3.75Z"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>Feedback</span>
+            </button>
+          </nav>
         </header>
 
         {uploadedData && (
@@ -166,7 +268,7 @@ export function App() {
           evaluations={evaluations}
           recommendedCount={statusCounts.recommended}
           selectedChartId={selectedChartId}
-          onSelectChart={setSelectedChartId}
+          onSelectChart={handleSelectGalleryChart}
           onResetFilters={handleResetFilters}
         />
       </main>
@@ -175,12 +277,68 @@ export function App() {
         evaluation={selectedEvaluation}
         availableCharts={availableCharts}
         uploadedData={uploadedData}
+        initialPreviewMode={inspectorInitialMode}
         onUploadData={setUploadedData}
         onClearData={handleClearUploadedData}
         onApplyDataToGallery={handleApplyUploadedDataToGallery}
-        onClose={() => setSelectedChartId(null)}
+        onClose={handleCloseInspector}
         onNavigateChart={setSelectedChartId}
       />
+
+      {feedbackOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) {
+              setFeedbackOpen(false);
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="feedback-modal-title"
+            className="w-full max-w-[420px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <span className="inline-block rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-mono uppercase tracking-[0.05em] text-[var(--accent-text)]">
+                  Phase 5
+                </span>
+                <h2
+                  id="feedback-modal-title"
+                  className="mt-2 mb-0 text-[17px] font-semibold text-[var(--text-primary)]"
+                >
+                  Feedback page coming soon
+                </h2>
+              </div>
+              <button
+                ref={feedbackCloseBtnRef}
+                type="button"
+                onClick={() => setFeedbackOpen(false)}
+                aria-label="Close feedback notice"
+                className="w-7 h-7 rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center justify-center cursor-pointer transition-colors"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="mt-2.5 mb-0 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
+              A dedicated feedback page is planned for Phase 5 so you can share
+              chart suggestions, scoring tweaks, and bug reports directly from
+              ChartCraft.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setFeedbackOpen(false)}
+                className="px-3 py-1.5 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12.5px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
+              >
+                Got it
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
