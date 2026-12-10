@@ -13,20 +13,41 @@ import {
   evaluateCatalog,
 } from './domain/scoring';
 import type { DecisionFilterState } from './domain/types';
+import {
+  parseCompassUrlState,
+  serializeCompassUrlState,
+} from './domain/urlState';
 
 export function App() {
   const availableCharts = useMemo(() => getAvailableCharts(), []);
+  const availableChartIds = useMemo(
+    () => new Set(availableCharts.map((c) => c.id)),
+    [availableCharts],
+  );
   const intents = useMemo(() => getIntents(), []);
 
-  const [filters, setFilters] =
-    useState<DecisionFilterState>(DEFAULT_FILTER_STATE);
-  const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
+  const initialUrlState = useMemo(
+    () =>
+      typeof window !== 'undefined'
+        ? parseCompassUrlState(window.location.search, availableChartIds)
+        : { filters: DEFAULT_FILTER_STATE, selectedChartId: null },
+    [availableChartIds],
+  );
+
+  const [filters, setFilters] = useState<DecisionFilterState>(
+    initialUrlState.filters,
+  );
+  const [selectedChartId, setSelectedChartId] = useState<string | null>(
+    initialUrlState.selectedChartId,
+  );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [uploadedData, setUploadedData] =
     useState<UploadedDatasetSession | null>(null);
   const [galleryApplied, setGalleryApplied] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
   const appliedTimerRef = useRef<number | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
   const feedbackCloseBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -42,8 +63,34 @@ export function App() {
       if (appliedTimerRef.current !== null) {
         window.clearTimeout(appliedTimerRef.current);
       }
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
     };
   }, []);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const nextSearch = serializeCompassUrlState({ filters, selectedChartId });
+    if (window.location.search !== nextSearch) {
+      const nextUrl = `${window.location.pathname}${nextSearch}${window.location.hash}`;
+      window.history.replaceState(null, '', nextUrl);
+    }
+  }, [filters, selectedChartId]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handlePopState = () => {
+      const parsed = parseCompassUrlState(
+        window.location.search,
+        availableChartIds,
+      );
+      setFilters(parsed.filters);
+      setSelectedChartId(parsed.selectedChartId);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [availableChartIds]);
 
   useEffect(() => {
     if (!feedbackOpen) return undefined;
@@ -114,6 +161,31 @@ export function App() {
     setSelectedChartId(null);
   };
 
+  const handleCopyShareLink = () => {
+    if (typeof window === 'undefined') return;
+    const shareSearch = serializeCompassUrlState({ filters, selectedChartId });
+    const shareUrl = `${window.location.origin}${window.location.pathname}${shareSearch}`;
+
+    const markCopied = () => {
+      setLinkCopied(true);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        setLinkCopied(false);
+        copiedTimerRef.current = null;
+      }, 2000);
+    };
+
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      void navigator.clipboard.writeText(shareUrl).then(markCopied).catch(() => {
+        markCopied();
+      });
+    } else {
+      markCopied();
+    }
+  };
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Signature 90° rotated architectural brand rail (desktop >= 1280px) */}
@@ -140,6 +212,35 @@ export function App() {
             aria-label="Quick actions"
             className="flex items-center gap-2 shrink-0"
           >
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              title="Copy shareable link to current Compass settings"
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border text-[12.5px] font-medium transition-colors cursor-pointer ${
+                linkCopied
+                  ? 'border-[var(--status-rec-border)] bg-[var(--status-rec-bg)] text-[var(--status-rec-text)]'
+                  : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+              }`}
+            >
+              <svg
+                width="14"
+                height="14"
+                viewBox="0 0 16 16"
+                fill="none"
+                aria-hidden="true"
+                className="shrink-0"
+              >
+                <path
+                  d="M6.5 9.5L9.5 6.5M5.25 11.75L4.25 12.75C3.15 13.85 1.35 13.85 0.25 12.75C-0.85 11.65 -0.85 9.85 0.25 8.75L1.25 7.75M10.75 4.25L11.75 3.25C12.85 2.15 14.65 2.15 15.75 3.25C16.85 4.35 16.85 6.15 15.75 7.25L14.75 8.25"
+                  transform="translate(0.5 0.5) scale(0.92)"
+                  stroke="currentColor"
+                  strokeWidth="1.4"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <span>{linkCopied ? '✓ Link copied' : 'Copy link'}</span>
+            </button>
             <button
               type="button"
               onClick={() => setFeedbackOpen(true)}
@@ -243,6 +344,8 @@ export function App() {
 
       <InspectorDrawer
         evaluation={selectedEvaluation}
+        linkCopied={linkCopied}
+        onCopyLink={handleCopyShareLink}
         onClose={handleCloseInspector}
         onNavigateChart={setSelectedChartId}
       />

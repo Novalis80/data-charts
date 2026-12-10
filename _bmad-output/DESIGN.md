@@ -1,6 +1,6 @@
 ---
-name: ChartCraft — Tactile Cobalt
-description: Dark-first, high-density, calm design system for ChartCraft (Interactive Chart Advisor) using Tailwind CSS, Barlow Condensed brand display type, and a custom Apache ECharts theme.
+name: ChartCompass — Tactile Cobalt
+description: Dark-first, high-density, calm design system for ChartCompass (Interactive Chart Advisor) using Tailwind CSS, Barlow Condensed brand display type, and a custom Apache ECharts theme.
 colors:
   canvas: '#0C111D'
   surface: '#131B2E'
@@ -118,7 +118,7 @@ components:
 
 # Layout & Spacing
 
-- **Single-page architecture with signature left rail:** Fixed architectural left rail (`172px` wide on desktop `>= 1280px`, hidden below) displaying `CHARTCRAFT` rotated 90° (`writing-mode: vertical-rl; transform: rotate(180deg)`) in **Barlow Condensed 800** (bundled offline via `@fontsource/barlow-condensed`) with **Split Outline** fill (`CHART` solid `#F8FAFC`, `CRAFT` transparent with `2px` `#F8FAFC` stroke) on a clean dark canvas. Main content flows to the right: top header → compact unified decision filter panel → dense 4-column chart gallery → Hybrid Centered Workspace Modal (`1120px` desktop with `Expand` toggle, full-viewport by default on `<= 900px` mobile).
+- **Single-page architecture with signature left rail:** Fixed architectural left rail (`172px` wide on desktop `>= 1280px`, hidden below) displaying `CHARTCOMPASS` rotated 90° (`writing-mode: vertical-rl; transform: rotate(180deg)`) in **Barlow Condensed 800** (bundled offline via `@fontsource/barlow-condensed`) with **Split Outline** fill (`CHART` solid `#F8FAFC`, `COMPASS` transparent with `2px` `#F8FAFC` stroke) on a clean dark canvas. Main content flows to the right: calm top header (`CHARTCOMPASS` + quiet `Feedback` button) → two-step Compass decision panel → dense 4-column chart gallery → Hybrid Centered Workspace Modal (`1120px` desktop with `Expand` toggle, full-viewport by default on `<= 900px` mobile) and secondary `460px` File Shape Scanner slide-over drawer.
 - **Dense 4-column default:** Desktop (`>= 1120px`) renders 4 columns with `{spacing.grid-gap}` gutters and `{spacing.card-pad}` card padding to minimize vertical scrolling while keeping generous breathing room inside each `{spacing.preview-height}` chart well.
 - **Responsive breakpoints:** 4 columns (`>= 1120px`) → 3 columns (`>= 840px`) → 2 columns (`>= 560px`) → 1 column (`< 560px`).
 
@@ -133,7 +133,8 @@ components:
 
 # Components
 
-- **Decision Filter Panel:** Prominent bordered panel (`{colors.border-strong}`). Top block leads with `"What do you want to visualize?"` on its own dedicated heading line (`14.5px`, `{colors.text-primary}`, weight `600`), followed directly underneath by tappable intent chips (`13px`, `7px 14px` padding). Bottom row separated by a subtle hairline holds plain-English data constraints (category count, time axis, negative values, outliers) + live `fit / caution / avoid` summary counters.
+- **Two-Step Compass Filter Panel:** Prominent bordered panel (`{colors.border-strong}`). Step 1 leads with `"1. What are you trying to show?"` paired with live `fit / caution / avoid` counters on the right, followed by tappable intent chips (`13px`, `7px 14px` padding). Step 2 separated by a subtle hairline leads with `"2. What's true about your data?"` paired with a quiet `"Have a CSV/JSON? Scan its shape →"` button on the right edge, followed by plain-English data constraint controls (category count, time axis, negative values, outliers).
+- **File Shape Scanner Drawer (`460px`):** Right-hand diagnostic slide-over drawer (no live chart-builder cockpit) where users can drop a CSV/JSON or sample, toggle columns to check (IDs auto-unchecked), inspect detected shape, patterns, and plain-English Aha-Checks, and click `"Apply to Compass →"` to fill the main gallery constraints.
 - **Chart Card (`{components.chart-card}`):** Top recessed `{components.chart-well}` with a crisp lightweight inline SVG preview (never a live ECharts instance in the grid) → Title + primary intent + Status Pill → up to 3-line plain-English rationale.
 - **Gallery Re-Ranking Motion (FLIP):** When filters change a card's score or grid position, cards smoothly glide to their new positions using a FLIP layout transition (`340ms cubic-bezier(0.22, 1, 0.36, 1)`) instead of snapping abruptly; respects `prefers-reduced-motion: reduce`.
 - **Hybrid Detail Workspace Modal (`{components.inspector-modal}`):** Opens centered on desktop (`max-width: 1120px`, `height: min(86vh, 780px)`) with a 2-column split (pinned left interactive **Apache ECharts** stage with `Explore` / `Bad vs. Good` modes and live data switches; scrollable right decision brief) and an **`Expand` / `Restore`** toggle for full-viewport (`100vw × 100vh`). On mobile (`<= 900px`), opens full-viewport by default and hides the `Expand` button. Always displays the chart's evergreen `summary` right beneath the title in the header, separate from the tinted **Honest Fit Callout** on the right rail explaining why it fits or dropped under current filters. Replaces 4 stacked text boxes with a **Compact Tabbed Brief** (`Do & Don't` using `✓` emerald / `✕` rose contrast rows | `Strengths & Limits` | `Common Mistakes`) above clickable **Semantic Link Cards** (`68×40px` miniature SVG thumbnails).

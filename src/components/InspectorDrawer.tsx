@@ -51,6 +51,8 @@ interface ResolvedSemanticLink {
 
 interface InspectorDrawerProps {
   evaluation: ChartEvaluation | null;
+  linkCopied?: boolean;
+  onCopyLink?: () => void;
   onClose: () => void;
   onNavigateChart: (chartId: string) => void;
 }
@@ -60,6 +62,8 @@ const FOCUSABLE_SELECTOR =
 
 export function InspectorDrawer({
   evaluation,
+  linkCopied = false,
+  onCopyLink,
   onClose,
   onNavigateChart,
 }: InspectorDrawerProps) {
@@ -347,6 +351,20 @@ export function InspectorDrawer({
             </p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
+            {onCopyLink && (
+              <button
+                type="button"
+                onClick={onCopyLink}
+                title="Copy shareable link to this chart and current Compass filters"
+                className={`inline-flex items-center gap-1.5 h-8 px-2.5 rounded-[8px] border text-[12px] font-medium cursor-pointer transition-colors ${
+                  linkCopied
+                    ? 'border-[var(--status-rec-border)] bg-[var(--status-rec-bg)] text-[var(--status-rec-text)]'
+                    : 'border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] hover:bg-[var(--bg-elevated)]'
+                }`}
+              >
+                <span>{linkCopied ? '✓ Link copied' : 'Copy link'}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setIsExpanded((prev) => !prev)}
