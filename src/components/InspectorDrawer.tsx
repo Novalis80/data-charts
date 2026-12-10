@@ -20,7 +20,6 @@ import { getChartById, getIntentLabel } from '../domain/knowledgeBase';
 import type {
   ChartDefinition,
   ChartEvaluation,
-  IntentId,
   RecommendationStatus,
 } from '../domain/types';
 import { ChartMiniSvg } from './ChartMiniSvg';
@@ -52,8 +51,6 @@ interface ResolvedSemanticLink {
 
 interface InspectorDrawerProps {
   evaluation: ChartEvaluation | null;
-  hasUploadedData: boolean;
-  onOpenMyData: (context: { chartId: string; intent: IntentId }) => void;
   onClose: () => void;
   onNavigateChart: (chartId: string) => void;
 }
@@ -63,8 +60,6 @@ const FOCUSABLE_SELECTOR =
 
 export function InspectorDrawer({
   evaluation,
-  hasUploadedData,
-  onOpenMyData,
   onClose,
   onNavigateChart,
 }: InspectorDrawerProps) {
@@ -383,78 +378,41 @@ export function InspectorDrawer({
           <div className="px-5 py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
             {sampleDataset && (
               <>
-                {/* Mode header: Explore / Bad vs. Good + Insert my data CTA */}
+                {/* Mode header: Explore / Bad vs. Good */}
                 <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <div
-                      role="tablist"
-                      aria-label="Preview mode"
-                      className="inline-flex items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-0.5"
+                  <div
+                    role="tablist"
+                    aria-label="Preview mode"
+                    className="inline-flex items-center rounded-[9px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-0.5"
+                  >
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={activePreviewMode === 'explore'}
+                      onClick={() => setPreviewMode('explore')}
+                      className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
+                        activePreviewMode === 'explore'
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
+                          : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
+                      }`}
                     >
+                      Explore
+                    </button>
+                    {comparisonScenario && (
                       <button
                         type="button"
                         role="tab"
-                        aria-selected={activePreviewMode === 'explore'}
-                        onClick={() => setPreviewMode('explore')}
+                        aria-selected={activePreviewMode === 'compare'}
+                        onClick={() => setPreviewMode('compare')}
                         className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
-                          activePreviewMode === 'explore'
+                          activePreviewMode === 'compare'
                             ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
                             : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
                         }`}
                       >
-                        Explore
+                        Bad vs. Good
                       </button>
-                      {comparisonScenario && (
-                        <button
-                          type="button"
-                          role="tab"
-                          aria-selected={activePreviewMode === 'compare'}
-                          onClick={() => setPreviewMode('compare')}
-                          className={`px-2.5 py-1 rounded-[7px] text-[12px] font-medium transition-colors cursor-pointer ${
-                            activePreviewMode === 'compare'
-                              ? 'bg-[var(--accent-soft)] text-[var(--accent-text)] border border-[var(--accent-border)]'
-                              : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)] border border-transparent'
-                          }`}
-                        >
-                          Bad vs. Good
-                        </button>
-                      )}
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onOpenMyData({
-                          chartId: chart.id,
-                          intent: chart.primaryIntent,
-                        })
-                      }
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
-                    >
-                      <svg
-                        width="13"
-                        height="13"
-                        viewBox="0 0 16 16"
-                        fill="none"
-                        aria-hidden="true"
-                        className="shrink-0"
-                      >
-                        <path
-                          d="M8 11V3.5M8 3.5L5 6.5M8 3.5L11 6.5M2.75 11.5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H12.25C12.8 13.25 13.25 12.8 13.25 12.25V11.5"
-                          stroke="currentColor"
-                          strokeWidth="1.5"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span>Insert my data</span>
-                      {hasUploadedData && (
-                        <span
-                          aria-hidden="true"
-                          className="w-1.5 h-1.5 rounded-full bg-[var(--status-rec-text)]"
-                        />
-                      )}
-                    </button>
+                    )}
                   </div>
 
                   <span className="text-[11.5px] text-[var(--text-muted)] truncate max-w-[260px]">

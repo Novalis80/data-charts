@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
+import { FileScannerDrawer } from './components/FileScannerDrawer';
 import { InspectorDrawer } from './components/InspectorDrawer';
-import { MyDataModal } from './components/MyDataModal';
 import type { UploadedDatasetSession } from './components/YourDataPanel';
 import type { DatasetProfile } from './domain/dataProfiler';
 import { deriveFilterStateFromProfile } from './domain/datasetMapper';
@@ -12,7 +12,7 @@ import {
   DEFAULT_FILTER_STATE,
   evaluateCatalog,
 } from './domain/scoring';
-import type { DecisionFilterState, IntentId } from './domain/types';
+import type { DecisionFilterState } from './domain/types';
 
 export function App() {
   const availableCharts = useMemo(() => getAvailableCharts(), []);
@@ -21,11 +21,7 @@ export function App() {
   const [filters, setFilters] =
     useState<DecisionFilterState>(DEFAULT_FILTER_STATE);
   const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
-  const [myDataOpen, setMyDataOpen] = useState(false);
-  const [myDataPreset, setMyDataPreset] = useState<{
-    chartId: string | null;
-    intent: IntentId | 'all';
-  }>({ chartId: null, intent: 'all' });
+  const [scannerOpen, setScannerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [uploadedData, setUploadedData] =
     useState<UploadedDatasetSession | null>(null);
@@ -84,13 +80,12 @@ export function App() {
     setFilters(DEFAULT_FILTER_STATE);
   };
 
-  const handleApplyUploadedDataToGallery = (
-    intentOverride?: IntentId | 'all',
-    focusedProfile?: DatasetProfile,
-  ) => {
-    const targetProfile = focusedProfile ?? uploadedData?.profile;
+  const handleApplyScannedProfile = (scannedProfile?: DatasetProfile) => {
+    const targetProfile = scannedProfile ?? uploadedData?.profile;
     if (!targetProfile) return;
-    setFilters(deriveFilterStateFromProfile(targetProfile, intentOverride));
+    setFilters((prev) =>
+      deriveFilterStateFromProfile(targetProfile, prev.intent),
+    );
     setGalleryApplied(true);
     if (appliedTimerRef.current !== null) {
       window.clearTimeout(appliedTimerRef.current);
@@ -105,28 +100,13 @@ export function App() {
     setUploadedData(null);
   };
 
-  const handleOpenMyDataFromHeader = () => {
+  const handleOpenFileScanner = () => {
     setSelectedChartId(null);
-    setMyDataPreset({ chartId: null, intent: 'all' });
-    setMyDataOpen(true);
-  };
-
-  const handleOpenMyDataFromChart = (context: {
-    chartId: string;
-    intent: IntentId;
-  }) => {
-    setSelectedChartId(null);
-    setMyDataPreset({ chartId: context.chartId, intent: context.intent });
-    setMyDataOpen(true);
-  };
-
-  const handleOpenChartGuideFromMyData = (chartId: string) => {
-    setMyDataOpen(false);
-    setSelectedChartId(chartId);
+    setScannerOpen(true);
   };
 
   const handleSelectGalleryChart = (chartId: string) => {
-    setMyDataOpen(false);
+    setScannerOpen(false);
     setSelectedChartId(chartId);
   };
 
@@ -140,7 +120,7 @@ export function App() {
       <aside className="brand-rail" aria-hidden="true">
         <div className="rail-wordmark">
           <span className="rail-wordmark-chart">CHART</span>
-          <span className="rail-wordmark-craft">CRAFT</span>
+          <span className="rail-wordmark-outline">COMPASS</span>
         </div>
       </aside>
 
@@ -149,7 +129,7 @@ export function App() {
           <div>
             <h1 className="brand-header-wordmark m-0">
               <span className="rail-wordmark-chart">CHART</span>
-              <span className="brand-header-craft">CRAFT</span>
+              <span className="brand-header-outline">COMPASS</span>
             </h1>
             <p className="mt-1.5 text-[13.5px] text-[var(--text-secondary)]">
               Pick a goal and your data constraints to see which charts fit—and
@@ -160,35 +140,6 @@ export function App() {
             aria-label="Quick actions"
             className="flex items-center gap-2 shrink-0"
           >
-            <button
-              type="button"
-              onClick={handleOpenMyDataFromHeader}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12.5px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
-            >
-              <svg
-                width="14"
-                height="14"
-                viewBox="0 0 16 16"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0"
-              >
-                <path
-                  d="M8 11V3.5M8 3.5L5 6.5M8 3.5L11 6.5M2.75 11.5V12.25C2.75 12.8 3.2 13.25 3.75 13.25H12.25C12.8 13.25 13.25 12.8 13.25 12.25V11.5"
-                  stroke="currentColor"
-                  strokeWidth="1.5"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                />
-              </svg>
-              <span>My Data</span>
-              {uploadedData && (
-                <span
-                  aria-hidden="true"
-                  className="w-1.5 h-1.5 rounded-full bg-[var(--status-rec-text)]"
-                />
-              )}
-            </button>
             <button
               type="button"
               onClick={() => setFeedbackOpen(true)}
@@ -217,8 +168,8 @@ export function App() {
 
         {uploadedData && (
           <section
-            aria-label="Active uploaded dataset"
-            className="mb-3 rounded-[12px] border border-[var(--accent-border)] bg-[var(--bg-surface)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
+            aria-label="Scanned dataset summary"
+            className="mb-3 rounded-[12px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 py-2 flex flex-wrap items-center justify-between gap-2.5"
           >
             <div className="flex items-center gap-2 min-w-0">
               <span
@@ -226,7 +177,7 @@ export function App() {
                 className="w-2 h-2 rounded-full bg-[var(--status-rec-text)] shrink-0"
               />
               <span className="text-[11px] font-mono uppercase tracking-[0.05em] text-[var(--text-muted)] shrink-0">
-                Loaded file
+                Scanned file
               </span>
               <span
                 title={uploadedData.profile.fileName}
@@ -244,23 +195,21 @@ export function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleOpenMyDataFromHeader}
+                onClick={handleOpenFileScanner}
                 className="px-2.5 py-1 rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] cursor-pointer transition-colors"
               >
-                Open My Data
+                View scan
               </button>
               <button
                 type="button"
-                onClick={() => handleApplyUploadedDataToGallery()}
+                onClick={() => handleApplyScannedProfile()}
                 className={`px-2.5 py-1 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
                   galleryApplied
                     ? 'border-[var(--status-rec-border)] bg-[var(--status-rec-bg)] text-[var(--status-rec-text)]'
                     : 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)] hover:bg-[var(--accent)]/25'
                 }`}
               >
-                {galleryApplied
-                  ? '✓ Applied to gallery'
-                  : 'Score gallery with my data'}
+                {galleryApplied ? '✓ Applied to Compass' : 'Apply to Compass'}
               </button>
               <button
                 type="button"
@@ -278,6 +227,8 @@ export function App() {
           intents={intents}
           counts={statusCounts}
           totalCharts={availableCharts.length}
+          hasScannedFile={uploadedData !== null}
+          onOpenFileScanner={handleOpenFileScanner}
           onChange={setFilters}
         />
 
@@ -292,24 +243,17 @@ export function App() {
 
       <InspectorDrawer
         evaluation={selectedEvaluation}
-        hasUploadedData={uploadedData !== null}
-        onOpenMyData={handleOpenMyDataFromChart}
         onClose={handleCloseInspector}
         onNavigateChart={setSelectedChartId}
       />
 
-      <MyDataModal
-        isOpen={myDataOpen}
-        availableCharts={availableCharts}
-        intents={intents}
+      <FileScannerDrawer
+        isOpen={scannerOpen}
         uploadedData={uploadedData}
-        presetIntent={myDataPreset.intent}
-        presetChartId={myDataPreset.chartId}
         onUploadData={setUploadedData}
         onClearData={handleClearUploadedData}
-        onApplyDataToGallery={handleApplyUploadedDataToGallery}
-        onOpenChartGuide={handleOpenChartGuideFromMyData}
-        onClose={() => setMyDataOpen(false)}
+        onApplyToCompass={handleApplyScannedProfile}
+        onClose={() => setScannerOpen(false)}
       />
 
       {feedbackOpen && (
@@ -352,7 +296,7 @@ export function App() {
             <p className="mt-2.5 mb-0 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
               A dedicated feedback page is planned for Phase 5 so you can share
               chart suggestions, scoring tweaks, and bug reports directly from
-              ChartCraft.
+              ChartCompass.
             </p>
             <div className="mt-4 flex justify-end">
               <button

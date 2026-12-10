@@ -35,6 +35,8 @@ interface DecisionFilterPanelProps {
   intents: IntentDefinition[];
   counts: Record<RecommendationStatus, number>;
   totalCharts: number;
+  hasScannedFile: boolean;
+  onOpenFileScanner: () => void;
   onChange: (next: DecisionFilterState) => void;
 }
 
@@ -43,6 +45,8 @@ export function DecisionFilterPanel({
   intents,
   counts,
   totalCharts,
+  hasScannedFile,
+  onOpenFileScanner,
   onChange,
 }: DecisionFilterPanelProps) {
   const visibleIntents = VISIBLE_INTENT_IDS.map((id) =>
@@ -54,10 +58,35 @@ export function DecisionFilterPanel({
       aria-label="Chart decision filters"
       className="rounded-[16px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-[18px] py-4 mb-[22px] flex flex-col gap-[14px]"
     >
+      {/* Step 1: Communicative Goal */}
       <div className="flex flex-col gap-2.5">
-        <h2 className="text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)]">
-          What do you want to visualize?
-        </h2>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="m-0 text-[14.5px] font-semibold tracking-[-0.01em] text-[var(--text-primary)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--bg-chart-well)] border border-[var(--border-strong)] text-[11px] font-mono text-[var(--accent-text)]">
+              1
+            </span>
+            <span>What are you trying to show?</span>
+          </h2>
+
+          {/* Live summary counters */}
+          <div
+            aria-live="polite"
+            className="flex items-center gap-3 text-[12px] font-mono"
+          >
+            <span className="inline-flex items-center gap-1.5 text-[var(--status-rec-text)]">
+              <span aria-hidden="true">●</span>
+              {counts.recommended} fit
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--status-cond-text)]">
+              <span aria-hidden="true">●</span>
+              {counts.conditional} caution
+            </span>
+            <span className="inline-flex items-center gap-1.5 text-[var(--status-not-text)]">
+              <span aria-hidden="true">●</span>
+              {counts['not-recommended']} avoid
+            </span>
+          </div>
+        </div>
         <div
           className="flex flex-wrap gap-2"
           role="group"
@@ -97,7 +126,35 @@ export function DecisionFilterPanel({
         </div>
       </div>
 
-      <div className="border-t border-[var(--border-subtle)] pt-3 flex flex-wrap items-center justify-between gap-3">
+      {/* Step 2: Data Constraints + quiet File Scanner helper */}
+      <div className="border-t border-[var(--border-subtle)] pt-3 flex flex-col gap-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="m-0 text-[13px] font-semibold tracking-[-0.01em] text-[var(--text-secondary)] flex items-center gap-2">
+            <span className="inline-flex items-center justify-center w-5 h-5 rounded-full bg-[var(--bg-chart-well)] border border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-muted)]">
+              2
+            </span>
+            <span>What&apos;s true about your data?</span>
+          </h3>
+
+          <button
+            type="button"
+            onClick={onOpenFileScanner}
+            className="inline-flex items-center gap-1.5 rounded-[8px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-secondary)] hover:text-[var(--accent-text)] hover:border-[var(--accent-border)] transition-colors cursor-pointer"
+          >
+            {hasScannedFile && (
+              <span
+                aria-hidden="true"
+                className="w-1.5 h-1.5 rounded-full bg-[var(--status-rec-text)]"
+              />
+            )}
+            <span>
+              {hasScannedFile
+                ? 'Edit scanned file'
+                : 'Have a CSV/JSON? Scan its shape →'}
+            </span>
+          </button>
+        </div>
+
         <div className="flex flex-wrap items-center gap-3.5">
           {/* Categories constraint */}
           <div className="inline-flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
@@ -199,25 +256,6 @@ export function DecisionFilterPanel({
           >
             <span>Extreme outliers</span>
           </button>
-        </div>
-
-        {/* Live summary counters */}
-        <div
-          aria-live="polite"
-          className="flex items-center gap-3 text-[12px] font-mono"
-        >
-          <span className="inline-flex items-center gap-1.5 text-[var(--status-rec-text)]">
-            <span aria-hidden="true">●</span>
-            {counts.recommended} fit
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--status-cond-text)]">
-            <span aria-hidden="true">●</span>
-            {counts.conditional} caution
-          </span>
-          <span className="inline-flex items-center gap-1.5 text-[var(--status-not-text)]">
-            <span aria-hidden="true">●</span>
-            {counts['not-recommended']} avoid
-          </span>
         </div>
       </div>
     </section>

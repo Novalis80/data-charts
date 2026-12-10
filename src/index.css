@@ -133,7 +133,7 @@ body {
   user-select: none;
   font-family: "Barlow Condensed", var(--font-sans);
   font-weight: 800;
-  font-size: clamp(118px, 15.5vh, 178px);
+  font-size: clamp(96px, 13vh, 154px);
   letter-spacing: 0.01em;
   line-height: 0.85;
 }
@@ -142,7 +142,7 @@ body {
   color: #f8fafc;
 }
 
-.rail-wordmark-craft {
+.rail-wordmark-outline {
   color: transparent;
   -webkit-text-stroke: 2px rgba(248, 250, 252, 0.85);
 }
@@ -156,7 +156,7 @@ body {
   text-transform: uppercase;
 }
 
-.brand-header-craft {
+.brand-header-outline {
   color: transparent;
   -webkit-text-stroke: 0.75px rgba(248, 250, 252, 0.82);
 }
