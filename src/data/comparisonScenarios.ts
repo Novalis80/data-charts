@@ -1227,19 +1227,30 @@ export const COMPARISON_SCENARIOS: Record<string, ComparisonScenario> = {
   'gauge-chart': {
     id: 'compare-gauge-chart',
     chartId: 'gauge-chart',
-    title: 'Space-hungry speedometer vs. compact bullet KPI',
-    dataset: GAUGE_CHART_DATASET,
+    title: 'Space-hungry speedometer vs. compact bullet KPIs',
+    dataset: {
+      id: 'compare-gauge-sla-kpis',
+      title: 'Operational health KPIs vs. monthly target',
+      description:
+        'Three operational health metrics compared against targets—a gauge can only fit one number at a time, while bullet bars compare all three compactly.',
+      columns: GAUGE_CHART_DATASET.columns,
+      rows: [
+        { metric: 'SLA Health', score: 82, target: 85 },
+        { metric: 'API Latency Goal', score: 91, target: 90 },
+        { metric: 'Support CSAT', score: 74, target: 85 },
+      ],
+    },
     bad: {
       chartId: 'gauge-chart',
       label: 'Oversized single-value gauge',
       explanation:
-        'A speedometer consumes a large block of dashboard space for one number and hides whether 82% beat or missed the 85% target.',
+        'A speedometer consumes a large block of dashboard space for a single number (82%) and hides both the 85% target and sibling KPIs.',
     },
     good: {
       chartId: 'bullet-chart',
-      label: 'Compact bullet chart with target',
+      label: 'Compact bullet chart with targets',
       explanation:
-        'A linear bullet bar communicates the exact same KPI in a fraction of the space with an explicit 85% target line.',
+        'Linear bullet bars fit all three KPIs cleanly in the same space with explicit white target markers so gaps pop immediately.',
     },
   },
   streamgraph: {

@@ -809,16 +809,24 @@ describe('ECharts Option Builders (TabularDataset -> EChartsCoreOption)', () => 
       expect(goodOpt.aria).toEqual({ enabled: true });
 
       const badSeries = badOpt.series as Array<{
+        type?: string;
         universalTransition?: { enabled: boolean };
       }>;
       const goodSeries = goodOpt.series as Array<{
+        type?: string;
         universalTransition?: { enabled: boolean };
       }>;
       expect(
-        badSeries.every((s) => s.universalTransition?.enabled === true),
+        badSeries.every(
+          (s) =>
+            s.type === 'gauge' || s.universalTransition?.enabled === true,
+        ),
       ).toBe(true);
       expect(
-        goodSeries.every((s) => s.universalTransition?.enabled === true),
+        goodSeries.every(
+          (s) =>
+            s.type === 'gauge' || s.universalTransition?.enabled === true,
+        ),
       ).toBe(true);
 
       const reducedOpt = buildComparisonOption(scenario!, 'good', {

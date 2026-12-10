@@ -2738,63 +2738,60 @@ function buildGaugeOption(
       trigger: 'item',
       formatter: `${label}: <b>${formatNumber(val)}${unitSuffix}</b>`,
     },
-    series: applyUniversalTransition(
-      [
-        {
-          type: 'gauge',
-          startAngle: 200,
-          endAngle: -20,
-          min: 0,
-          max: 100,
-          radius: '92%',
-          center: ['50%', '62%'],
-          progress: {
-            show: true,
-            width: 16,
-            roundCap: true,
-            itemStyle: { color: '#60A5FA' },
-          },
-          axisLine: {
-            roundCap: true,
-            lineStyle: {
-              width: 16,
-              color: [[1, '#1E293B']],
-            },
-          },
-          pointer: {
-            length: '55%',
-            width: 4,
-            itemStyle: { color: '#F8FAFC' },
-          },
-          axisTick: { show: false },
-          splitLine: {
-            length: 8,
-            distance: -24,
-            lineStyle: { color: '#3B4C6B', width: 1.5 },
-          },
-          axisLabel: {
-            distance: -40,
-            color: '#9FB0C7',
-            fontSize: 11,
-          },
-          title: {
-            offsetCenter: [0, '32%'],
-            color: '#9FB0C7',
-            fontSize: 12.5,
-          },
-          detail: {
-            valueAnimation: !overrides?.reducedMotion,
-            offsetCenter: [0, '10%'],
-            fontSize: 28,
-            fontWeight: 700,
-            color: '#F8FAFC',
-            formatter: `{value}${unitSuffix}`,
-          },
-          data: [{ value: val, name: label }],
+    series: [
+      {
+        type: 'gauge',
+        startAngle: 200,
+        endAngle: -20,
+        min: 0,
+        max: 100,
+        radius: '92%',
+        center: ['50%', '62%'],
+        progress: {
+          show: true,
+          width: 16,
+          roundCap: true,
+          itemStyle: { color: '#60A5FA' },
         },
-      ],
-      overrides,
-    ),
+        axisLine: {
+          roundCap: true,
+          lineStyle: {
+            width: 16,
+            color: [[1, '#1E293B']],
+          },
+        },
+        pointer: {
+          length: '55%',
+          width: 4,
+          itemStyle: { color: '#F8FAFC' },
+        },
+        axisTick: { show: false },
+        splitLine: {
+          length: 8,
+          distance: -24,
+          lineStyle: { color: '#3B4C6B', width: 1.5 },
+        },
+        axisLabel: {
+          distance: -40,
+          color: '#9FB0C7',
+          fontSize: 11,
+        },
+        title: {
+          offsetCenter: [0, '32%'],
+          color: '#9FB0C7',
+          fontSize: 12.5,
+        },
+        detail: {
+          valueAnimation: !overrides?.reducedMotion,
+          offsetCenter: [0, '10%'],
+          fontSize: 28,
+          fontWeight: 700,
+          color: '#F8FAFC',
+          formatter: `{value}${unitSuffix}`,
+        },
+        data: [{ value: val, name: label }],
+      },
+    ],
   };
 }
 
