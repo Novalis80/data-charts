@@ -184,12 +184,15 @@ export function LegalModal({
 
               <div>
                 <h3 className="m-0 mb-1 text-[13.5px] font-semibold text-[var(--text-primary)]">
-                  3. No Cookies, No Analytics, Local Fonts
+                  3. Cookie-Free Analytics &amp; Local Fonts
                 </h3>
                 <p className="m-0">
-                  {SITE_CONFIG.appName} does not set tracking cookies, does not
-                  run third-party analytics, and bundles all display fonts
-                  locally so no external font CDN requests occur.
+                  {SITE_CONFIG.appName} uses privacy-friendly, cookie-free
+                  analytics (Umami) to measure aggregated page visits and time
+                  spent on the page. No cookies are set, no personal data or
+                  uploaded file contents are collected, and visitors are never
+                  tracked across sites. All display fonts are bundled locally so
+                  no external font CDN requests occur.
                 </p>
               </div>
 
