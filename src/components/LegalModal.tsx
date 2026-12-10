@@ -33,6 +33,7 @@ export function LegalModal({
   if (!activeTab) return null;
 
   const { legal } = SITE_CONFIG;
+  const contactEmail = `${legal.emailUser}@${legal.emailDomain}`;
 
   return (
     <div
@@ -125,9 +126,13 @@ export function LegalModal({
                   Contact
                 </h3>
                 <p className="m-0">
-                  Email: {legal.email}
-                  <br />
-                  Phone: {legal.phone}
+                  Email:{' '}
+                  <a
+                    href={`mailto:${contactEmail}`}
+                    className="text-[var(--accent-text)] hover:underline"
+                  >
+                    {contactEmail}
+                  </a>
                 </p>
               </div>
 
@@ -160,7 +165,7 @@ export function LegalModal({
                 </h3>
                 <p className="m-0">
                   {legal.operatorName}, {legal.streetAddress},{' '}
-                  {legal.postalCityCountry} · Email: {legal.email}
+                  {legal.postalCityCountry} · Email: {contactEmail}
                 </p>
               </div>
 
