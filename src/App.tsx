@@ -4,6 +4,7 @@ import { DecisionFilterPanel } from './components/DecisionFilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
 import { MyDataModal } from './components/MyDataModal';
 import type { UploadedDatasetSession } from './components/YourDataPanel';
+import type { DatasetProfile } from './domain/dataProfiler';
 import { deriveFilterStateFromProfile } from './domain/datasetMapper';
 import { getAvailableCharts, getIntents } from './domain/knowledgeBase';
 import {
@@ -85,11 +86,11 @@ export function App() {
 
   const handleApplyUploadedDataToGallery = (
     intentOverride?: IntentId | 'all',
+    focusedProfile?: DatasetProfile,
   ) => {
-    if (!uploadedData) return;
-    setFilters(
-      deriveFilterStateFromProfile(uploadedData.profile, intentOverride),
-    );
+    const targetProfile = focusedProfile ?? uploadedData?.profile;
+    if (!targetProfile) return;
+    setFilters(deriveFilterStateFromProfile(targetProfile, intentOverride));
     setGalleryApplied(true);
     if (appliedTimerRef.current !== null) {
       window.clearTimeout(appliedTimerRef.current);

@@ -2,6 +2,11 @@ import type { EChartsCoreOption } from 'echarts/core';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { EChartCanvas } from '../charts/EChartCanvas';
 import { buildChartOption } from '../charts/optionBuilders';
+import {
+  profileTable,
+  type ColumnProfile,
+  type DatasetProfile,
+} from '../domain/dataProfiler';
 import type { ColumnRole, TabularDataset } from '../domain/dataset';
 import {
   buildTabularDatasetFromMapping,
@@ -43,9 +48,19 @@ interface MyDataModalProps {
   presetChartId?: string | null;
   onUploadData: (session: UploadedDatasetSession) => void;
   onClearData: () => void;
-  onApplyDataToGallery: (intent?: IntentId | 'all') => void;
+  onApplyDataToGallery: (
+    intent?: IntentId | 'all',
+    focusedProfile?: DatasetProfile,
+  ) => void;
   onOpenChartGuide: (chartId: string) => void;
   onClose: () => void;
+}
+
+function formatColumnTypeTag(col: ColumnProfile): string {
+  if (col.isLikelyId) return 'ID';
+  if (col.inferredType === 'date') return 'date';
+  if (col.inferredType === 'number') return 'num';
+  return 'text';
 }
 
 const FOCUSABLE_SELECTOR =
@@ -71,6 +86,7 @@ export function MyDataModal({
   const [selectedIntent, setSelectedIntent] = useState<IntentId | 'all'>(
     presetIntent,
   );
+  const [focusedColumnKeys, setFocusedColumnKeys] = useState<string[]>([]);
   const [activeChartId, setActiveChartId] = useState<string>(
     presetChartId ?? availableCharts[0]?.id ?? 'bar-chart',
   );
@@ -106,6 +122,9 @@ export function MyDataModal({
       const nextIntent = justOpened ? presetIntent : selectedIntent;
       if (justOpened) {
         setSelectedIntent(nextIntent);
+      }
+      if (uploadChanged) {
+        setFocusedColumnKeys([]);
       }
       setUploadError(null);
       setSortOrder('none');
@@ -193,6 +212,24 @@ export function MyDataModal({
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isOpen, onClose]);
 
+  const activeProfile = useMemo<DatasetProfile | null>(() => {
+    if (!uploadedData) return null;
+    if (focusedColumnKeys.length === 0) {
+      return uploadedData.profile;
+    }
+    return profileTable(uploadedData.table, {
+      includedColumnKeys: focusedColumnKeys,
+    });
+  }, [uploadedData, focusedColumnKeys]);
+
+  const activeSession = useMemo<UploadedDatasetSession | null>(() => {
+    if (!uploadedData || !activeProfile) return null;
+    return {
+      table: uploadedData.table,
+      profile: activeProfile,
+    };
+  }, [uploadedData, activeProfile]);
+
   const activeChart = useMemo(
     () =>
       availableCharts.find((c) => c.id === activeChartId) ??
@@ -213,20 +250,20 @@ export function MyDataModal({
 
   const mappingComplete = useMemo(
     () =>
-      activeChart && uploadedData
+      activeChart && activeProfile
         ? isMappingComplete(activeChart.id, columnMapping)
         : false,
-    [activeChart, uploadedData, columnMapping],
+    [activeChart, activeProfile, columnMapping],
   );
 
   const mappedDataset: TabularDataset | null = useMemo(() => {
-    if (!activeChart || !uploadedData || !mappingComplete) {
+    if (!activeChart || !uploadedData || !activeProfile || !mappingComplete) {
       return null;
     }
     try {
       return buildTabularDatasetFromMapping(
         uploadedData.table,
-        uploadedData.profile,
+        activeProfile,
         activeChart.id,
         columnMapping,
         aggregation,
@@ -234,7 +271,14 @@ export function MyDataModal({
     } catch {
       return null;
     }
-  }, [activeChart, uploadedData, mappingComplete, columnMapping, aggregation]);
+  }, [
+    activeChart,
+    uploadedData,
+    activeProfile,
+    mappingComplete,
+    columnMapping,
+    aggregation,
+  ]);
 
   const supportedControls = useMemo(
     () => (activeChart ? getSupportedPreviewControls(activeChart.id) : null),
@@ -272,29 +316,59 @@ export function MyDataModal({
     }
   }, [activeChart, transformedDataset, effectiveLogScale]);
 
+  const applyProfileSelection = (
+    nextProfile: DatasetProfile,
+    intentForRecs: IntentId | 'all',
+  ) => {
+    const topRec = recommendChartsForProfile(nextProfile, {
+      charts: availableCharts,
+      intent: intentForRecs,
+      limit: 1,
+    })[0];
+    const nextChartId = topRec?.chart.id ?? activeChartId;
+    setActiveChartId(nextChartId);
+    setSortOrder('none');
+    setTopN(null);
+    setLogScale(false);
+    setColumnMapping(suggestColumnMapping(nextChartId, nextProfile));
+    setAggregation(getDefaultAggregation(nextChartId, nextProfile));
+  };
+
   const handleSelectChartInStudio = (nextChartId: string) => {
     setActiveChartId(nextChartId);
     setSortOrder('none');
     setTopN(null);
     setLogScale(false);
-    if (uploadedData) {
-      setColumnMapping(suggestColumnMapping(nextChartId, uploadedData.profile));
-      setAggregation(getDefaultAggregation(nextChartId, uploadedData.profile));
+    if (activeProfile) {
+      setColumnMapping(suggestColumnMapping(nextChartId, activeProfile));
+      setAggregation(getDefaultAggregation(nextChartId, activeProfile));
     }
   };
 
   const handleGoalChange = (nextIntent: IntentId | 'all') => {
     setSelectedIntent(nextIntent);
-    if (uploadedData) {
-      const topRec = recommendChartsForProfile(uploadedData.profile, {
-        charts: availableCharts,
-        intent: nextIntent,
-        limit: 1,
-      })[0];
-      if (topRec) {
-        handleSelectChartInStudio(topRec.chart.id);
-      }
+    if (activeProfile) {
+      applyProfileSelection(activeProfile, nextIntent);
     }
+  };
+
+  const handleToggleColumnFocus = (columnKey: string) => {
+    if (!uploadedData) return;
+    const nextKeys = focusedColumnKeys.includes(columnKey)
+      ? focusedColumnKeys.filter((k) => k !== columnKey)
+      : [...focusedColumnKeys, columnKey];
+    setFocusedColumnKeys(nextKeys);
+    const nextProfile =
+      nextKeys.length > 0
+        ? profileTable(uploadedData.table, { includedColumnKeys: nextKeys })
+        : uploadedData.profile;
+    applyProfileSelection(nextProfile, selectedIntent);
+  };
+
+  const handleResetColumnFocus = () => {
+    if (!uploadedData || focusedColumnKeys.length === 0) return;
+    setFocusedColumnKeys([]);
+    applyProfileSelection(uploadedData.profile, selectedIntent);
   };
 
   const handleMappingChange = (role: ColumnRole, columnKey: string | null) => {
@@ -307,10 +381,10 @@ export function MyDataModal({
   if (!isOpen) return null;
 
   const showAggregationToggle =
-    uploadedData !== null &&
+    activeProfile !== null &&
     activeChart !== undefined &&
     !isRowLevelChart(activeChart.id) &&
-    uploadedData.profile.signals.rowGranularity === 'raw-repeated';
+    activeProfile.signals.rowGranularity === 'raw-repeated';
 
   const showExploreControls =
     uploadedData !== null &&
@@ -362,8 +436,8 @@ export function MyDataModal({
               )}
             </div>
             <p className="mt-1 mb-0 text-[12.5px] text-[var(--text-secondary)]">
-              Upload a CSV or JSON file to uncover patterns, spot data traps,
-              and preview the best-fitting charts live.
+              Pick the columns you care about and your goal — ChartCraft
+              recommends the best chart to show them honestly.
             </p>
           </div>
 
@@ -424,8 +498,69 @@ export function MyDataModal({
           })}
         </div>
 
+        {/* Column Picker ("Focus columns") strip when a file is loaded */}
+        {uploadedData && (
+          <div className="px-5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/35 flex flex-wrap items-center gap-1.5 shrink-0">
+            <span className="text-[11px] font-mono uppercase tracking-[0.06em] text-[var(--text-muted)] mr-1">
+              Focus columns
+            </span>
+            {uploadedData.profile.columns.map((col) => {
+              const isSelected = focusedColumnKeys.includes(col.key);
+              const isDimmed =
+                (focusedColumnKeys.length > 0 && !isSelected) ||
+                (focusedColumnKeys.length === 0 && col.isLikelyId);
+              return (
+                <button
+                  key={col.key}
+                  type="button"
+                  aria-pressed={isSelected}
+                  title={
+                    col.isLikelyId
+                      ? `${col.label} — detected as ID/code column (deprioritized by default; click to focus anyway)`
+                      : `${col.label} (${col.inferredType})`
+                  }
+                  onClick={() => handleToggleColumnFocus(col.key)}
+                  className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[7px] border text-[11.5px] font-medium transition-colors cursor-pointer ${
+                    isSelected
+                      ? 'border-[var(--accent-border)] bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                      : isDimmed
+                        ? 'border-[var(--border-subtle)] bg-[var(--bg-surface)]/50 text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                        : 'border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)]'
+                  }`}
+                >
+                  <span>{col.label}</span>
+                  <span
+                    className={`text-[9.5px] font-mono uppercase px-1 py-0 rounded ${
+                      col.isLikelyId
+                        ? 'bg-[var(--bg-chart-well)] text-[var(--text-muted)]'
+                        : isSelected
+                          ? 'bg-[var(--accent)]/20 text-[var(--accent-text)]'
+                          : 'bg-[var(--bg-chart-well)] text-[var(--text-muted)]'
+                    }`}
+                  >
+                    {formatColumnTypeTag(col)}
+                  </span>
+                </button>
+              );
+            })}
+            {focusedColumnKeys.length > 0 ? (
+              <button
+                type="button"
+                onClick={handleResetColumnFocus}
+                className="ml-auto px-2 py-0.5 rounded-[6px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[11px] font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] cursor-pointer transition-colors"
+              >
+                Reset ({focusedColumnKeys.length} focused)
+              </button>
+            ) : (
+              <span className="ml-auto text-[11px] text-[var(--text-muted)]">
+                Click 2–3 columns to narrow
+              </span>
+            )}
+          </div>
+        )}
+
         {/* Main Studio Body */}
-        {!uploadedData ? (
+        {!uploadedData || !activeSession || !activeProfile ? (
           <div className="flex-1 overflow-y-auto p-6 flex items-center justify-center">
             <div className="w-full max-w-[640px]">
               <YourDataDropzone
@@ -466,7 +601,7 @@ export function MyDataModal({
 
               {/* File bar + column mapping + aggregation */}
               <YourDataToolbar
-                uploadedData={uploadedData}
+                uploadedData={activeSession}
                 roleSlots={roleSlots}
                 columnMapping={columnMapping}
                 aggregation={aggregation}
@@ -584,13 +719,13 @@ export function MyDataModal({
             {/* Right Guided Advisor Rail */}
             <aside className="p-4 border-t min-[901px]:border-t-0 min-[901px]:border-l border-[var(--border-subtle)] bg-[var(--bg-canvas)]/35 min-[901px]:overflow-y-auto">
               <DataProfileInsights
-                profile={uploadedData.profile}
+                profile={activeProfile}
                 availableCharts={availableCharts}
                 activeChartId={activeChart?.id ?? ''}
                 selectedIntent={selectedIntent}
                 onNavigateChart={handleSelectChartInStudio}
                 onApplyDataToGallery={() =>
-                  onApplyDataToGallery(selectedIntent)
+                  onApplyDataToGallery(selectedIntent, activeProfile)
                 }
               />
             </aside>

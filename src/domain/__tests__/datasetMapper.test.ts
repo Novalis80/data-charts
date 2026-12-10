@@ -542,4 +542,50 @@ describe('Dataset Mapper & Role Slot Registry', () => {
     });
     expect(distGoalRecs[0].chart.primaryIntent).toBe('distribution');
   });
+
+  it('ID filter & column-subset profiling: ignores order_id/zip_code by default and recalculates cleanly on focused columns', () => {
+    const rawExportCsv = [
+      'order_id,zip_code,row_num,order_date,region,ad_spend,revenue',
+      'ORD-1,10001,1,2025-01-01,North,100,510',
+      'ORD-2,10002,2,2025-02-01,South,150,740',
+      'ORD-3,94105,3,2025-03-01,North,200,990',
+      'ORD-4,60601,4,2025-04-01,East,250,1240',
+      'ORD-5,30301,5,2025-05-01,West,300,1520',
+      'ORD-6,98101,6,2025-06-01,South,350,1780',
+    ].join('\n');
+
+    const table = parseUploadedText(rawExportCsv, 'crm-export.csv');
+    const fullProfile = profileTable(table);
+
+    // ID & zip & sequential integer columns are flagged
+    expect(
+      fullProfile.columns.find((c) => c.key === 'order_id')?.isLikelyId,
+    ).toBe(true);
+    expect(
+      fullProfile.columns.find((c) => c.key === 'zip_code')?.isLikelyId,
+    ).toBe(true);
+    expect(
+      fullProfile.columns.find((c) => c.key === 'row_num')?.isLikelyId,
+    ).toBe(true);
+    expect(
+      fullProfile.columns.find((c) => c.key === 'revenue')?.isLikelyId,
+    ).toBe(false);
+
+    // Default Bar mapping skips order_id, zip_code, and row_num
+    const barMapping = suggestColumnMapping('bar-chart', fullProfile);
+    expect(barMapping.category).toBe('region');
+    expect(barMapping.value).toBe('ad_spend');
+
+    // Focusing specifically on [ad_spend, revenue] narrows profile and puts Scatterplot #1
+    const focusedPair = profileTable(table, {
+      includedColumnKeys: ['ad_spend', 'revenue'],
+    });
+    expect(focusedPair.columns.map((c) => c.key)).toEqual([
+      'ad_spend',
+      'revenue',
+    ]);
+    expect(focusedPair.traits.timeAxis).toBe('none');
+    const focusedRecs = recommendChartsForProfile(focusedPair);
+    expect(focusedRecs[0].chart.id).toBe('scatterplot');
+  });
 });

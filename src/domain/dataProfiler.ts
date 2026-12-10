@@ -50,6 +50,7 @@ export interface ColumnProfile {
   key: string;
   label: string;
   inferredType: ColumnValueType;
+  isLikelyId: boolean;
   nonNullCount: number;
   nullCount: number;
   nullRate: number;
@@ -57,6 +58,10 @@ export interface ColumnProfile {
   sampleValues: string[];
   numericStats?: NumericColumnStats;
   dateStats?: DateColumnStats;
+}
+
+export interface ProfileTableOptions {
+  includedColumnKeys?: string[];
 }
 
 export interface AhaCheck {
@@ -312,6 +317,75 @@ function computeDateStats(dates: Date[]): DateColumnStats | undefined {
   };
 }
 
+const ID_EXACT_NAMES = new Set([
+  'id',
+  'uuid',
+  'guid',
+  'uid',
+  'pk',
+  'sku',
+  'isbn',
+  'zip',
+  'zipcode',
+  'zip_code',
+  'postal',
+  'postal_code',
+  'postcode',
+  'plz',
+  'phone',
+  'tel',
+  'row',
+  'rownum',
+  'row_num',
+  'index',
+  'idx',
+]);
+
+const ID_NAME_PATTERN =
+  /(^|[_\-\s])(id|uuid|guid|sku|zip|zipcode|postal|postcode|plz|phone|index)$/i;
+
+function isLikelyIdentifierColumn(
+  key: string,
+  label: string,
+  inferredType: ColumnValueType,
+  parsedNumbers: number[],
+  nonNullCount: number,
+  uniqueCount: number,
+): boolean {
+  const normalizedKey = key.trim().toLowerCase();
+  const normalizedLabel = label.trim().toLowerCase();
+
+  if (
+    ID_EXACT_NAMES.has(normalizedKey) ||
+    ID_EXACT_NAMES.has(normalizedLabel) ||
+    ID_NAME_PATTERN.test(normalizedKey) ||
+    ID_NAME_PATTERN.test(normalizedLabel)
+  ) {
+    return true;
+  }
+
+  // Strictly sequential unique integers (e.g. 1..N or 1001..1000+N) are almost always row IDs
+  if (
+    inferredType === 'number' &&
+    nonNullCount >= 5 &&
+    uniqueCount === nonNullCount &&
+    parsedNumbers.length === nonNullCount &&
+    parsedNumbers.every((n) => Number.isInteger(n))
+  ) {
+    let min = parsedNumbers[0];
+    let max = parsedNumbers[0];
+    for (let i = 1; i < parsedNumbers.length; i += 1) {
+      if (parsedNumbers[i] < min) min = parsedNumbers[i];
+      if (parsedNumbers[i] > max) max = parsedNumbers[i];
+    }
+    if (max - min === nonNullCount - 1) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
 function profileSingleColumn(
   key: string,
   label: string,
@@ -347,6 +421,7 @@ function profileSingleColumn(
       key,
       label,
       inferredType: 'string',
+      isLikelyId: isLikelyIdentifierColumn(key, label, 'string', [], 0, 0),
       nonNullCount: 0,
       nullCount,
       nullRate,
@@ -376,10 +451,20 @@ function profileSingleColumn(
     inferredType = 'number';
   }
 
+  const isLikelyId = isLikelyIdentifierColumn(
+    key,
+    label,
+    inferredType,
+    parsedNumbers,
+    nonNullCount,
+    uniqueSet.size,
+  );
+
   const profile: ColumnProfile = {
     key,
     label,
     inferredType,
+    isLikelyId,
     nonNullCount,
     nullCount,
     nullRate,
@@ -749,16 +834,43 @@ function buildDataInsights(
   return insights;
 }
 
-export function profileTable(table: ParsedTable): DatasetProfile {
-  const columns = table.headers.map((header) =>
+export function profileTable(
+  table: ParsedTable,
+  options?: ProfileTableOptions,
+): DatasetProfile {
+  const includedSet =
+    options?.includedColumnKeys && options.includedColumnKeys.length > 0
+      ? new Set(options.includedColumnKeys)
+      : null;
+
+  const activeHeaders = includedSet
+    ? table.headers.filter((h) => includedSet.has(h.key))
+    : table.headers;
+
+  const columns = activeHeaders.map((header) =>
     profileSingleColumn(header.key, header.label, table.rows),
   );
 
-  const numericColumns = columns.filter((c) => c.inferredType === 'number');
-  const stringColumns = columns.filter((c) => c.inferredType === 'string');
+  const allNumericColumns = columns.filter((c) => c.inferredType === 'number');
+  const allStringColumns = columns.filter((c) => c.inferredType === 'string');
   const dateColumns = columns.filter((c) => c.inferredType === 'date');
 
-  // Primary category count: prefer the first string column (with >= 2 categories if available)
+  // When profiling the whole table automatically, deprioritize ID/code columns so
+  // order_id / zip_code don't hijack trends, correlations, outliers, or category counts.
+  // If the user explicitly selected columns via includedColumnKeys, respect their selection.
+  const nonIdNumeric = allNumericColumns.filter((c) => !c.isLikelyId);
+  const nonIdString = allStringColumns.filter((c) => !c.isLikelyId);
+  const numericColumns =
+    !includedSet && nonIdNumeric.length > 0 ? nonIdNumeric : allNumericColumns;
+  const stringColumns =
+    !includedSet && nonIdString.length > 0 ? nonIdString : allStringColumns;
+  const signalColumns = !includedSet
+    ? columns.filter((c) => !c.isLikelyId)
+    : columns;
+  const effectiveCheckColumns =
+    signalColumns.length > 0 ? signalColumns : columns;
+
+  // Primary category count: prefer the first non-ID string column (with >= 2 categories if available)
   const primaryCategoryCol =
     stringColumns.find((c) => c.uniqueCount >= 2) ?? stringColumns[0];
   const primaryCategoryCount = primaryCategoryCol
@@ -789,7 +901,7 @@ export function profileTable(table: ParsedTable): DatasetProfile {
     hasOutliers: numericColumns.some(
       (c) => (c.numericStats?.outlierCount ?? 0) > 0,
     ),
-    hasMissingValues: columns.some((c) => c.nullCount > 0),
+    hasMissingValues: effectiveCheckColumns.some((c) => c.nullCount > 0),
     hasTimeGaps: dateColumns.some((c) => c.dateStats?.hasGaps === true),
     hasDuplicateTimestamps: dateColumns.some(
       (c) => c.dateStats?.hasDuplicates === true,
@@ -836,7 +948,7 @@ export function profileTable(table: ParsedTable): DatasetProfile {
     columnCount: columns.length,
     columns,
     traits,
-    ahaChecks: buildAhaChecks(columns),
+    ahaChecks: buildAhaChecks(effectiveCheckColumns),
     signals,
     insights,
   };

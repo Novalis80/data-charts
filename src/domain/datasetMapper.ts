@@ -299,14 +299,19 @@ function pickBestColumnForSlot(
   profile: DatasetProfile,
   usedKeys: Set<string>,
 ): ColumnProfile | undefined {
-  const candidates = profile.columns.filter(
+  const allCandidates = profile.columns.filter(
     (col) =>
       !usedKeys.has(col.key) && slot.acceptedTypes.includes(col.inferredType),
   );
 
-  if (candidates.length === 0) {
+  if (allCandidates.length === 0) {
     return undefined;
   }
+
+  // Prefer non-ID columns so order_id / zip_code / sequential row IDs don't hijack default axes
+  const nonIdCandidates = allCandidates.filter((col) => !col.isLikelyId);
+  const candidates =
+    nonIdCandidates.length > 0 ? nonIdCandidates : allCandidates;
 
   // Optional grouping/series slots should only auto-bind to genuine grouping columns
   if (!slot.required && (slot.role === 'series' || slot.role === 'group')) {
@@ -369,9 +374,11 @@ export function suggestColumnMapping(
 
   // For bullet-chart, reserve a target-named column if one exists so 'value' doesn't grab it first
   if (chartId === 'bullet-chart') {
-    const numericCols = profile.columns.filter(
+    const allNumeric = profile.columns.filter(
       (col) => col.inferredType === 'number',
     );
+    const nonIdNumeric = allNumeric.filter((col) => !col.isLikelyId);
+    const numericCols = nonIdNumeric.length >= 2 ? nonIdNumeric : allNumeric;
     const targetCol = numericCols.find(
       (col) => TARGET_NAME_RE.test(col.label) || TARGET_NAME_RE.test(col.key),
     );
