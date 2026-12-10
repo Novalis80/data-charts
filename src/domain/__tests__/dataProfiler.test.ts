@@ -387,6 +387,13 @@ describe('Column Profiler & Aha-Checks', () => {
         hasDuplicateTimestamps: false,
       },
       ahaChecks: [],
+      signals: {
+        rowGranularity: 'aggregated',
+        strongestCorrelation: null,
+        primaryTrend: null,
+        topConcentration: null,
+      },
+      insights: [],
     };
     expect(formatDatasetTraitBadges(emptyProfile)).toEqual([]);
 
@@ -406,5 +413,64 @@ describe('Column Profiler & Aha-Checks', () => {
     expect(combinedLabels).not.toContain('skewness');
     expect(combinedLabels).not.toContain('kurtosis');
     expect(combinedLabels).not.toContain('iqr');
+  });
+
+  it('Profiler v2: detects correlation, time trend, raw-row granularity, and top concentration in plain English', () => {
+    // 1. Strongly correlated numeric pair + raw repeated categories
+    const salesCsv = [
+      'Region,AdSpend,Revenue',
+      'North,100,520',
+      'North,150,740',
+      'South,200,980',
+      'South,250,1260',
+      'East,300,1510',
+      'West,350,1790',
+    ].join('\n');
+    const salesProfile = profileTable(parseUploadedText(salesCsv, 'sales.csv'));
+
+    expect(salesProfile.signals.rowGranularity).toBe('raw-repeated');
+    expect(salesProfile.signals.strongestCorrelation).not.toBeNull();
+    expect(salesProfile.signals.strongestCorrelation!.r).toBeGreaterThan(0.95);
+    expect(
+      salesProfile.insights.some((i) => i.kind === 'correlation'),
+    ).toBe(true);
+    expect(
+      salesProfile.insights.some((i) => i.kind === 'granularity'),
+    ).toBe(true);
+
+    // 2. Upward time-series trend
+    const trendCsv = [
+      'Month,MRR',
+      '2025-01-01,1000',
+      '2025-02-01,1150',
+      '2025-03-01,1300',
+      '2025-04-01,1480',
+      '2025-05-01,1700',
+    ].join('\n');
+    const trendProfile = profileTable(parseUploadedText(trendCsv, 'mrr.csv'));
+
+    expect(trendProfile.signals.primaryTrend).not.toBeNull();
+    expect(trendProfile.signals.primaryTrend!.direction).toBe('up');
+    expect(trendProfile.signals.primaryTrend!.percentChange).toBeGreaterThan(50);
+    expect(trendProfile.insights.some((i) => i.kind === 'trend')).toBe(true);
+
+    // 3. Top-N concentration
+    const concCsv = [
+      'Vendor,Spend',
+      'CloudA,800',
+      'CloudB,400',
+      'ToolC,40',
+      'ToolD,30',
+      'ToolE,20',
+      'ToolF,10',
+    ].join('\n');
+    const concProfile = profileTable(parseUploadedText(concCsv, 'spend.csv'));
+    expect(concProfile.signals.topConcentration).not.toBeNull();
+    expect(concProfile.signals.topConcentration!.sharePercent).toBeGreaterThan(
+      85,
+    );
+    expect(
+      concProfile.insights.some((i) => i.kind === 'concentration'),
+    ).toBe(true);
   });
 });

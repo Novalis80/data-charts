@@ -2,18 +2,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import { MyDataModal } from './components/MyDataModal';
 import type { UploadedDatasetSession } from './components/YourDataPanel';
-import {
-  deriveFilterStateFromProfile,
-  recommendChartsForProfile,
-} from './domain/datasetMapper';
+import { deriveFilterStateFromProfile } from './domain/datasetMapper';
 import { getAvailableCharts, getIntents } from './domain/knowledgeBase';
 import {
   countByStatus,
   DEFAULT_FILTER_STATE,
   evaluateCatalog,
 } from './domain/scoring';
-import type { DecisionFilterState } from './domain/types';
+import type { DecisionFilterState, IntentId } from './domain/types';
 
 export function App() {
   const availableCharts = useMemo(() => getAvailableCharts(), []);
@@ -22,9 +20,11 @@ export function App() {
   const [filters, setFilters] =
     useState<DecisionFilterState>(DEFAULT_FILTER_STATE);
   const [selectedChartId, setSelectedChartId] = useState<string | null>(null);
-  const [inspectorInitialMode, setInspectorInitialMode] = useState<
-    'explore' | 'data'
-  >('explore');
+  const [myDataOpen, setMyDataOpen] = useState(false);
+  const [myDataPreset, setMyDataPreset] = useState<{
+    chartId: string | null;
+    intent: IntentId | 'all';
+  }>({ chartId: null, intent: 'all' });
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const [uploadedData, setUploadedData] =
     useState<UploadedDatasetSession | null>(null);
@@ -83,9 +83,13 @@ export function App() {
     setFilters(DEFAULT_FILTER_STATE);
   };
 
-  const handleApplyUploadedDataToGallery = () => {
+  const handleApplyUploadedDataToGallery = (
+    intentOverride?: IntentId | 'all',
+  ) => {
     if (!uploadedData) return;
-    setFilters(deriveFilterStateFromProfile(uploadedData.profile));
+    setFilters(
+      deriveFilterStateFromProfile(uploadedData.profile, intentOverride),
+    );
     setGalleryApplied(true);
     if (appliedTimerRef.current !== null) {
       window.clearTimeout(appliedTimerRef.current);
@@ -100,28 +104,33 @@ export function App() {
     setUploadedData(null);
   };
 
-  const handleOpenMyData = () => {
-    const recommendedId = uploadedData
-      ? recommendChartsForProfile(uploadedData.profile, {
-          charts: availableCharts,
-          limit: 1,
-        })[0]?.chart.id
-      : undefined;
-    const targetId =
-      recommendedId ?? evaluations[0]?.chart.id ?? availableCharts[0]?.id ?? null;
-    if (!targetId) return;
-    setInspectorInitialMode('data');
-    setSelectedChartId(targetId);
+  const handleOpenMyDataFromHeader = () => {
+    setSelectedChartId(null);
+    setMyDataPreset({ chartId: null, intent: 'all' });
+    setMyDataOpen(true);
+  };
+
+  const handleOpenMyDataFromChart = (context: {
+    chartId: string;
+    intent: IntentId;
+  }) => {
+    setSelectedChartId(null);
+    setMyDataPreset({ chartId: context.chartId, intent: context.intent });
+    setMyDataOpen(true);
+  };
+
+  const handleOpenChartGuideFromMyData = (chartId: string) => {
+    setMyDataOpen(false);
+    setSelectedChartId(chartId);
   };
 
   const handleSelectGalleryChart = (chartId: string) => {
-    setInspectorInitialMode('explore');
+    setMyDataOpen(false);
     setSelectedChartId(chartId);
   };
 
   const handleCloseInspector = () => {
     setSelectedChartId(null);
-    setInspectorInitialMode('explore');
   };
 
   return (
@@ -152,7 +161,7 @@ export function App() {
           >
             <button
               type="button"
-              onClick={handleOpenMyData}
+              onClick={handleOpenMyDataFromHeader}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12.5px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
             >
               <svg
@@ -234,7 +243,14 @@ export function App() {
             <div className="flex items-center gap-2 shrink-0">
               <button
                 type="button"
-                onClick={handleApplyUploadedDataToGallery}
+                onClick={handleOpenMyDataFromHeader}
+                className="px-2.5 py-1 rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[12px] font-medium text-[var(--text-primary)] hover:border-[var(--accent-border)] hover:text-[var(--accent-text)] cursor-pointer transition-colors"
+              >
+                Open My Data
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApplyUploadedDataToGallery()}
                 className={`px-2.5 py-1 rounded-[7px] border text-[12px] font-medium transition-colors cursor-pointer ${
                   galleryApplied
                     ? 'border-[var(--status-rec-border)] bg-[var(--status-rec-bg)] text-[var(--status-rec-text)]'
@@ -275,14 +291,24 @@ export function App() {
 
       <InspectorDrawer
         evaluation={selectedEvaluation}
+        hasUploadedData={uploadedData !== null}
+        onOpenMyData={handleOpenMyDataFromChart}
+        onClose={handleCloseInspector}
+        onNavigateChart={setSelectedChartId}
+      />
+
+      <MyDataModal
+        isOpen={myDataOpen}
         availableCharts={availableCharts}
+        intents={intents}
         uploadedData={uploadedData}
-        initialPreviewMode={inspectorInitialMode}
+        presetIntent={myDataPreset.intent}
+        presetChartId={myDataPreset.chartId}
         onUploadData={setUploadedData}
         onClearData={handleClearUploadedData}
         onApplyDataToGallery={handleApplyUploadedDataToGallery}
-        onClose={handleCloseInspector}
-        onNavigateChart={setSelectedChartId}
+        onOpenChartGuide={handleOpenChartGuideFromMyData}
+        onClose={() => setMyDataOpen(false)}
       />
 
       {feedbackOpen && (

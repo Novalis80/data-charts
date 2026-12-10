@@ -10,7 +10,11 @@ import {
 } from '../domain/dataParser';
 import { profileTable, type DatasetProfile } from '../domain/dataProfiler';
 import type { ColumnRole, ColumnValueType } from '../domain/dataset';
-import type { ChartRoleSlot, ColumnMapping } from '../domain/datasetMapper';
+import type {
+  AggregationMode,
+  ChartRoleSlot,
+  ColumnMapping,
+} from '../domain/datasetMapper';
 
 export interface UploadedDatasetSession {
   table: ParsedTable;
@@ -253,20 +257,33 @@ interface YourDataToolbarProps {
   uploadedData: UploadedDatasetSession;
   roleSlots: ChartRoleSlot[];
   columnMapping: ColumnMapping;
+  aggregation?: AggregationMode;
+  showAggregation?: boolean;
   error: string | null;
   onMappingChange: (role: ColumnRole, columnKey: string | null) => void;
+  onAggregationChange?: (mode: AggregationMode) => void;
   onUploadData: (session: UploadedDatasetSession) => void;
   onClearData: () => void;
   onError: (message: string) => void;
   onDismissError: () => void;
 }
 
+const AGGREGATION_OPTIONS: { mode: AggregationMode; label: string }[] = [
+  { mode: 'sum', label: 'Sum' },
+  { mode: 'avg', label: 'Avg' },
+  { mode: 'count', label: 'Count' },
+  { mode: 'raw', label: 'Raw' },
+];
+
 export function YourDataToolbar({
   uploadedData,
   roleSlots,
   columnMapping,
+  aggregation = 'raw',
+  showAggregation = false,
   error,
   onMappingChange,
+  onAggregationChange,
   onUploadData,
   onClearData,
   onError,
@@ -407,6 +424,38 @@ export function YourDataToolbar({
               </div>
             );
           })}
+
+          {showAggregation && onAggregationChange && (
+            <div className="flex items-center gap-1.5 ml-auto">
+              <span className="text-[11px] font-medium text-[var(--text-secondary)] whitespace-nowrap">
+                Group by
+              </span>
+              <div
+                role="group"
+                aria-label="Row aggregation"
+                className="inline-flex rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-canvas)] p-0.5"
+              >
+                {AGGREGATION_OPTIONS.map((opt) => {
+                  const active = aggregation === opt.mode;
+                  return (
+                    <button
+                      key={opt.mode}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() => onAggregationChange(opt.mode)}
+                      className={`px-2 py-0.5 rounded-[5px] text-[11px] font-medium transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[var(--accent-soft)] text-[var(--accent-text)]'
+                          : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </div>

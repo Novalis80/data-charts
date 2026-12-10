@@ -30,10 +30,35 @@ export interface ChartRoleSlot {
 
 export type ColumnMapping = Partial<Record<ColumnRole, string | null>>;
 
+export type AggregationMode = 'sum' | 'avg' | 'count' | 'raw';
+
 export interface RecommendChartsOptions {
   charts?: ChartDefinition[];
   intent?: IntentId | 'all';
   limit?: number;
+}
+
+const ROW_LEVEL_CHART_IDS = new Set<string>([
+  'scatterplot',
+  'bubble-chart',
+  'histogram',
+  'box-plot',
+  'violin-plot',
+  'strip-plot',
+]);
+
+export function isRowLevelChart(chartId: string): boolean {
+  return ROW_LEVEL_CHART_IDS.has(chartId);
+}
+
+export function getDefaultAggregation(
+  chartId: string,
+  profile: DatasetProfile,
+): AggregationMode {
+  if (isRowLevelChart(chartId)) {
+    return 'raw';
+  }
+  return profile.signals.rowGranularity === 'raw-repeated' ? 'sum' : 'raw';
 }
 
 const CATEGORY_VALUE_SLOTS: ChartRoleSlot[] = [
@@ -438,11 +463,109 @@ function normalizeCellForType(
   return str === '' ? null : str;
 }
 
+function aggregateMappedRows(
+  rows: DatasetRow[],
+  columns: DatasetColumn[],
+  aggregation: AggregationMode,
+): DatasetRow[] {
+  if (aggregation === 'raw' || rows.length === 0) {
+    return rows;
+  }
+
+  const keyColumns = columns.filter(
+    (col) =>
+      col.type !== 'number' &&
+      (col.role === 'category' ||
+        col.role === 'time' ||
+        col.role === 'series' ||
+        col.role === 'category-x' ||
+        col.role === 'category-y' ||
+        col.role === 'group'),
+  );
+  const numericColumns = columns.filter((col) => col.type === 'number');
+
+  if (keyColumns.length === 0 || numericColumns.length === 0) {
+    return rows;
+  }
+
+  interface Bucket {
+    baseRow: DatasetRow;
+    sums: Record<string, number>;
+    counts: Record<string, number>;
+    rowCount: number;
+  }
+
+  const buckets = new Map<string, Bucket>();
+
+  for (const row of rows) {
+    const keyParts = keyColumns.map((col) => {
+      const val = row[col.key];
+      return val === null || val === undefined ? '' : String(val);
+    });
+    if (keyParts.every((part) => part === '')) {
+      continue;
+    }
+    const bucketKey = keyParts.join('\u001f');
+
+    let bucket = buckets.get(bucketKey);
+    if (!bucket) {
+      const baseRow: DatasetRow = {};
+      for (const col of keyColumns) {
+        baseRow[col.key] = row[col.key] ?? null;
+      }
+      bucket = {
+        baseRow,
+        sums: {},
+        counts: {},
+        rowCount: 0,
+      };
+      buckets.set(bucketKey, bucket);
+    }
+
+    bucket.rowCount += 1;
+    for (const numCol of numericColumns) {
+      const val = row[numCol.key];
+      if (typeof val === 'number' && Number.isFinite(val)) {
+        bucket.sums[numCol.key] = (bucket.sums[numCol.key] ?? 0) + val;
+        bucket.counts[numCol.key] = (bucket.counts[numCol.key] ?? 0) + 1;
+      }
+    }
+  }
+
+  const aggregated: DatasetRow[] = [];
+  for (const bucket of buckets.values()) {
+    const nextRow: DatasetRow = { ...bucket.baseRow };
+    for (const numCol of numericColumns) {
+      const count = bucket.counts[numCol.key] ?? 0;
+      const sum = bucket.sums[numCol.key] ?? 0;
+      if (aggregation === 'count') {
+        nextRow[numCol.key] = bucket.rowCount;
+      } else if (aggregation === 'avg') {
+        nextRow[numCol.key] =
+          count > 0 ? Number((sum / count).toFixed(4)) : null;
+      } else {
+        nextRow[numCol.key] = count > 0 ? Number(sum.toFixed(4)) : null;
+      }
+    }
+    aggregated.push(nextRow);
+  }
+
+  const timeCol = keyColumns.find((col) => col.role === 'time');
+  if (timeCol) {
+    aggregated.sort((a, b) =>
+      String(a[timeCol.key] ?? '').localeCompare(String(b[timeCol.key] ?? '')),
+    );
+  }
+
+  return aggregated;
+}
+
 export function buildTabularDatasetFromMapping(
   table: ParsedTable,
   profile: DatasetProfile,
   chartId: string,
   mapping: ColumnMapping,
+  aggregation: AggregationMode = 'raw',
 ): TabularDataset {
   const slots = getChartRoleSlots(chartId);
   if (slots.length === 0) {
@@ -489,7 +612,7 @@ export function buildTabularDatasetFromMapping(
     columnTypesByKey.set(colProfile.key, effectiveType);
   }
 
-  const rows: DatasetRow[] = table.rows.map((rawRow) => {
+  const rawMappedRows: DatasetRow[] = table.rows.map((rawRow) => {
     const mappedRow: DatasetRow = {};
     for (const [key, colType] of columnTypesByKey.entries()) {
       const rawVal = Object.hasOwn(rawRow, key) ? rawRow[key] : null;
@@ -498,10 +621,13 @@ export function buildTabularDatasetFromMapping(
     return mappedRow;
   });
 
+  const effectiveAggregation = isRowLevelChart(chartId) ? 'raw' : aggregation;
+  const rows = aggregateMappedRows(rawMappedRows, columns, effectiveAggregation);
+
   return {
     id: `uploaded-${chartId}`,
     title: table.fileName,
-    description: `Uploaded ${table.format.toUpperCase()} dataset (${table.rowCount} rows, ${columns.length} mapped columns).`,
+    description: `Uploaded ${table.format.toUpperCase()} dataset (${rows.length} plotted rows, ${columns.length} mapped columns).`,
     columns,
     rows,
   };
@@ -521,11 +647,199 @@ export function deriveFilterStateFromProfile(
   };
 }
 
-const STATUS_PRIORITY: Record<ChartEvaluation['status'], number> = {
-  recommended: 0,
-  conditional: 1,
-  'not-recommended': 2,
+const STATUS_BASE_SCORE: Record<ChartEvaluation['status'], number> = {
+  recommended: 30,
+  conditional: 22,
+  'not-recommended': -45,
 };
+
+interface ScoredRecommendation {
+  evaluation: ChartEvaluation;
+  score: number;
+  fitReason?: string;
+}
+
+function scoreStructuralFit(
+  evaluation: ChartEvaluation,
+  profile: DatasetProfile,
+  intent: IntentId | 'all',
+): ScoredRecommendation {
+  const { chart } = evaluation;
+  const { traits, signals } = profile;
+  const chartId = chart.id;
+
+  // Charts with minDimensions === 0 (e.g. scatterplot, bubble-chart, histogram) do not require
+  // coloring by a high-cardinality row-identifier column (like Product or Campaign name).
+  // Don't disqualify them solely for `too-many-categories` / `too-many-series`.
+  const onlyCategoryCountWarnings =
+    chart.dataRequirements.minDimensions === 0 &&
+    evaluation.status === 'not-recommended' &&
+    evaluation.warnings.length > 0 &&
+    evaluation.warnings.every(
+      (w) =>
+        w.trigger === 'too-many-categories' || w.trigger === 'too-many-series',
+    );
+
+  const effectiveEvaluation: ChartEvaluation = onlyCategoryCountWarnings
+    ? {
+        ...evaluation,
+        status: 'recommended',
+        statusLabel: 'Recommended',
+        warnings: [],
+      }
+    : evaluation;
+
+  let score = STATUS_BASE_SCORE[effectiveEvaluation.status];
+  let fitReason: string | undefined;
+
+  // 1. User-selected goal steering
+  if (intent !== 'all') {
+    if (chart.primaryIntent === intent) {
+      score += 28;
+    } else if (chart.secondaryIntents.includes(intent)) {
+      score += 10;
+    } else {
+      score -= 25;
+    }
+  }
+
+  const hasTime = traits.timeAxis !== 'none';
+  const hasCorrelation = signals.strongestCorrelation !== null;
+  const hasTrend = signals.primaryTrend !== null;
+  const hasConcentration = signals.topConcentration !== null;
+  const isLargeDistribution =
+    traits.rowCount >= 20 && traits.numericColumnCount >= 1;
+  const twoModerateCategories =
+    traits.stringColumnCount >= 2 &&
+    profile.columns.filter(
+      (c) =>
+        c.inferredType === 'string' &&
+        c.uniqueCount >= 2 &&
+        c.uniqueCount <= 16,
+    ).length >= 2;
+
+  // 2. Positive structural fit bonuses (kills the "zero-penalty Dot Plot" trap)
+  if (hasTime) {
+    if (chartId === 'line-chart') {
+      score += hasTrend ? 28 : 24;
+      fitReason = hasTrend
+        ? `Tracks "${signals.primaryTrend!.valueColLabel}" cleanly across ${signals.primaryTrend!.periodCount} time periods.`
+        : 'Best primary view for tracking numeric changes across dates.';
+    } else if (chartId === 'area-chart' && !traits.hasNegativeValues) {
+      score += 18;
+      fitReason = 'Highlights total volume and momentum over your time axis.';
+    } else if (chartId === 'slope-chart' && traits.primaryCategoryCount >= 2) {
+      score += 12;
+    } else if (
+      chartId === 'streamgraph' &&
+      traits.stringColumnCount >= 1 &&
+      !traits.hasNegativeValues
+    ) {
+      score += 12;
+    }
+  }
+
+  if (hasCorrelation) {
+    const corr = signals.strongestCorrelation!;
+    if (chartId === 'scatterplot') {
+      score += Math.abs(corr.r) >= 0.7 ? 30 : 22;
+      fitReason = `Reveals the ${corr.r > 0 ? 'positive' : 'negative'} link between "${corr.colALabel}" and "${corr.colBLabel}".`;
+    } else if (chartId === 'bubble-chart' && traits.numericColumnCount >= 3) {
+      score += 20;
+      fitReason = `Compares "${corr.colALabel}" vs. "${corr.colBLabel}" with a third metric as bubble size.`;
+    }
+  } else if (traits.numericColumnCount >= 2 && traits.rowCount >= 10) {
+    if (chartId === 'scatterplot') {
+      score += 14;
+      fitReason = 'Explores how two numeric columns relate across every row.';
+    } else if (chartId === 'bubble-chart' && traits.numericColumnCount >= 3) {
+      score += 10;
+    }
+  }
+
+  if (isLargeDistribution) {
+    if (chartId === 'histogram') {
+      score += 20;
+      fitReason = `Shows where your ${traits.rowCount} numeric values cluster and spread.`;
+    } else if (chartId === 'box-plot') {
+      score += traits.hasOutliers ? 21 : 17;
+      fitReason = traits.hasOutliers
+        ? 'Summarizes median, spread, and extreme outliers side by side.'
+        : 'Compares median and spread cleanly across groups.';
+    } else if (chartId === 'violin-plot') {
+      score += 13;
+    }
+  }
+
+  if (twoModerateCategories && traits.numericColumnCount >= 1) {
+    if (chartId === 'heatmap') {
+      score += 19;
+      fitReason = 'Spots high and low hotspots across both category dimensions.';
+    } else if (chartId === 'grouped-bar-chart') {
+      score += 17;
+      fitReason = 'Compares subgroups side by side across categories.';
+    } else if (chartId === 'stacked-bar-chart' && !traits.hasNegativeValues) {
+      score += 14;
+    }
+  }
+
+  if (traits.primaryCategoryCount >= 2 && traits.numericColumnCount >= 1) {
+    if (chartId === 'bar-chart' && traits.primaryCategoryCount <= 25) {
+      score += 19;
+      fitReason =
+        signals.rowGranularity === 'raw-repeated'
+          ? `Compares ${traits.primaryCategoryCount} categories clearly once rows are grouped.`
+          : `Cleanest ranked comparison across ${traits.primaryCategoryCount} categories.`;
+    } else if (chartId === 'column-chart' && traits.primaryCategoryCount <= 10) {
+      score += 16;
+      fitReason = `Direct side-by-side comparison of ${traits.primaryCategoryCount} categories.`;
+    } else if (
+      chartId === 'lollipop-chart' &&
+      traits.primaryCategoryCount >= 6 &&
+      traits.primaryCategoryCount <= 25
+    ) {
+      score += 13;
+    } else if (
+      chartId === 'treemap' &&
+      !traits.hasNegativeValues &&
+      (hasConcentration || traits.primaryCategoryCount >= 5)
+    ) {
+      score += hasConcentration ? 18 : 13;
+      if (hasConcentration) {
+        fitReason = `Highlights the top ${signals.topConcentration!.topN} categories driving ${Math.round(signals.topConcentration!.sharePercent)}% of the total.`;
+      }
+    } else if (
+      chartId === 'donut-chart' &&
+      !traits.hasNegativeValues &&
+      traits.primaryCategoryCount <= 5
+    ) {
+      score += 14;
+      fitReason = `Shows part-to-whole shares across ${traits.primaryCategoryCount} clean slices.`;
+    } else if (
+      chartId === 'diverging-bar-chart' &&
+      traits.hasNegativeValues
+    ) {
+      score += 21;
+      fitReason = 'Separates positive and negative values cleanly around zero.';
+    } else if (chartId === 'waterfall-chart' && traits.hasNegativeValues) {
+      score += 14;
+    }
+  }
+
+  // Dot plot only gets boosted in its actual sweet spot (many categories + precision/outliers),
+  // never as a generic zero-penalty fallback.
+  if (chartId === 'dot-plot') {
+    if (traits.primaryCategoryCount >= 8 && traits.hasOutliers) {
+      score += 12;
+      fitReason =
+        'Keeps many categories readable without bars exaggerating outliers.';
+    } else {
+      score -= 6;
+    }
+  }
+
+  return { evaluation: effectiveEvaluation, score, fitReason };
+}
 
 export function recommendChartsForProfile(
   profile: DatasetProfile,
@@ -536,6 +850,7 @@ export function recommendChartsForProfile(
     return [];
   }
 
+  const intent = options?.intent ?? 'all';
   const candidateCharts = options?.charts ?? getAvailableCharts();
   const eligibleCharts = candidateCharts.filter((chart) =>
     canProfilePopulateChart(chart.id, profile),
@@ -545,31 +860,54 @@ export function recommendChartsForProfile(
     return [];
   }
 
-  const derivedFilters = deriveFilterStateFromProfile(profile, options?.intent);
+  const derivedFilters = deriveFilterStateFromProfile(profile, intent);
   const evaluated = evaluateCatalog(eligibleCharts, derivedFilters);
 
-  // Within the same recommendation status, prefer time-series-native charts when the dataset has a date axis
-  const hasTimeAxis = profile.traits.timeAxis !== 'none';
-  const ranked = [...evaluated].sort((a, b) => {
-    const statusDiff = STATUS_PRIORITY[a.status] - STATUS_PRIORITY[b.status];
-    if (statusDiff !== 0) {
-      return statusDiff;
+  const scored = evaluated.map((ev) => scoreStructuralFit(ev, profile, intent));
+  scored.sort((a, b) => {
+    if (b.score !== a.score) {
+      return b.score - a.score;
     }
-    if (hasTimeAxis) {
-      const aTimeNative =
-        a.chart.dataRequirements.requiresTimeAxis === 'required' ? 0 : 1;
-      const bTimeNative =
-        b.chart.dataRequirements.requiresTimeAxis === 'required' ? 0 : 1;
-      if (aTimeNative !== bTimeNative) {
-        return aTimeNative - bTimeNative;
-      }
-    }
-    return a.catalogIndex - b.catalogIndex;
+    return a.evaluation.catalogIndex - b.evaluation.catalogIndex;
   });
 
-  // Never surface 'not-recommended' charts in Top-3 when viable options exist
-  const viable = ranked.filter((item) => item.status !== 'not-recommended');
-  const pool = viable.length > 0 ? viable : ranked;
+  // Never surface 'not-recommended' charts when viable options exist
+  const viable = scored.filter(
+    (item) => item.evaluation.status !== 'not-recommended',
+  );
+  const pool = viable.length > 0 ? viable : scored;
 
-  return pool.slice(0, limit);
+  // When intent is 'all', promote diverse primary intents across Top-3 unless a duplicate intent leads by >= 10 pts
+  const selected: ScoredRecommendation[] = [];
+  const usedIntents = new Set<IntentId>();
+  const remaining = [...pool];
+
+  while (selected.length < limit && remaining.length > 0) {
+    if (intent !== 'all' || selected.length === 0) {
+      const next = remaining.shift()!;
+      selected.push(next);
+      usedIntents.add(next.evaluation.chart.primaryIntent);
+      continue;
+    }
+
+    const topScore = remaining[0].score;
+    const diverseIdx = remaining.findIndex(
+      (item) =>
+        !usedIntents.has(item.evaluation.chart.primaryIntent) &&
+        topScore - item.score < 10,
+    );
+    const pickIdx = diverseIdx !== -1 ? diverseIdx : 0;
+    const [picked] = remaining.splice(pickIdx, 1);
+    selected.push(picked);
+    usedIntents.add(picked.evaluation.chart.primaryIntent);
+  }
+
+  return selected.map(({ evaluation, fitReason }) =>
+    fitReason
+      ? {
+          ...evaluation,
+          primaryReason: fitReason,
+        }
+      : evaluation,
+  );
 }

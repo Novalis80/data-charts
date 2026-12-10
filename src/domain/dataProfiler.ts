@@ -83,6 +83,57 @@ export interface DatasetTraits {
   hasDuplicateTimestamps: boolean;
 }
 
+export type RowGranularity = 'aggregated' | 'raw-repeated';
+
+export type DataInsightKind =
+  | 'correlation'
+  | 'trend'
+  | 'granularity'
+  | 'concentration'
+  | 'distribution';
+
+export interface DataInsight {
+  id: string;
+  kind: DataInsightKind;
+  title: string;
+  message: string;
+}
+
+export interface CorrelationSignal {
+  colAKey: string;
+  colALabel: string;
+  colBKey: string;
+  colBLabel: string;
+  r: number;
+  sampleSize: number;
+}
+
+export interface TrendSignal {
+  dateColKey: string;
+  dateColLabel: string;
+  valueColKey: string;
+  valueColLabel: string;
+  percentChange: number;
+  direction: 'up' | 'down' | 'flat';
+  periodCount: number;
+}
+
+export interface ConcentrationSignal {
+  categoryColKey: string;
+  categoryColLabel: string;
+  valueColKey: string;
+  valueColLabel: string;
+  topN: number;
+  sharePercent: number;
+}
+
+export interface DatasetSignals {
+  rowGranularity: RowGranularity;
+  strongestCorrelation: CorrelationSignal | null;
+  primaryTrend: TrendSignal | null;
+  topConcentration: ConcentrationSignal | null;
+}
+
 export interface DatasetProfile {
   fileName: string;
   format: UploadFileFormat;
@@ -91,6 +142,8 @@ export interface DatasetProfile {
   columns: ColumnProfile[];
   traits: DatasetTraits;
   ahaChecks: AhaCheck[];
+  signals: DatasetSignals;
+  insights: DataInsight[];
 }
 
 const MS_PER_DAY = 86_400_000;
@@ -428,6 +481,274 @@ function buildAhaChecks(columns: ColumnProfile[]): AhaCheck[] {
   return checks;
 }
 
+function computeStrongestCorrelation(
+  numericColumns: ColumnProfile[],
+  rows: Record<string, RawCellValue>[],
+): CorrelationSignal | null {
+  if (numericColumns.length < 2 || rows.length < 5) {
+    return null;
+  }
+
+  let best: CorrelationSignal | null = null;
+
+  for (let i = 0; i < numericColumns.length; i += 1) {
+    for (let j = i + 1; j < numericColumns.length; j += 1) {
+      const colA = numericColumns[i];
+      const colB = numericColumns[j];
+      const xs: number[] = [];
+      const ys: number[] = [];
+
+      for (const row of rows) {
+        const a = parseLocaleNumber(row[colA.key]);
+        const b = parseLocaleNumber(row[colB.key]);
+        if (a !== null && b !== null) {
+          xs.push(a);
+          ys.push(b);
+        }
+      }
+
+      if (xs.length < 5) continue;
+
+      const n = xs.length;
+      const meanX = xs.reduce((acc, v) => acc + v, 0) / n;
+      const meanY = ys.reduce((acc, v) => acc + v, 0) / n;
+
+      let num = 0;
+      let denX = 0;
+      let denY = 0;
+      for (let k = 0; k < n; k += 1) {
+        const dx = xs[k] - meanX;
+        const dy = ys[k] - meanY;
+        num += dx * dy;
+        denX += dx * dx;
+        denY += dy * dy;
+      }
+
+      const denom = Math.sqrt(denX * denY);
+      if (denom === 0) continue;
+
+      const r = num / denom;
+      if (
+        Number.isFinite(r) &&
+        Math.abs(r) >= 0.45 &&
+        (!best || Math.abs(r) > Math.abs(best.r))
+      ) {
+        best = {
+          colAKey: colA.key,
+          colALabel: colA.label,
+          colBKey: colB.key,
+          colBLabel: colB.label,
+          r,
+          sampleSize: n,
+        };
+      }
+    }
+  }
+
+  return best;
+}
+
+function computePrimaryTrend(
+  dateColumns: ColumnProfile[],
+  numericColumns: ColumnProfile[],
+  rows: Record<string, RawCellValue>[],
+): TrendSignal | null {
+  if (dateColumns.length === 0 || numericColumns.length === 0) {
+    return null;
+  }
+
+  const dateCol = dateColumns[0];
+  const valueCol = numericColumns[0];
+  const sumsByDate = new Map<string, number>();
+
+  for (const row of rows) {
+    const parsedDate = parseFlexibleDate(row[dateCol.key]);
+    const parsedVal = parseLocaleNumber(row[valueCol.key]);
+    if (!parsedDate || parsedVal === null) continue;
+    const iso = parsedDate.toISOString();
+    sumsByDate.set(iso, (sumsByDate.get(iso) ?? 0) + parsedVal);
+  }
+
+  const ordered = Array.from(sumsByDate.entries()).sort((a, b) =>
+    a[0].localeCompare(b[0]),
+  );
+  if (ordered.length < 3) {
+    return null;
+  }
+
+  const windowSize = ordered.length >= 6 ? 2 : 1;
+  const startAvg =
+    ordered
+      .slice(0, windowSize)
+      .reduce((acc, [, val]) => acc + val, 0) / windowSize;
+  const endAvg =
+    ordered
+      .slice(-windowSize)
+      .reduce((acc, [, val]) => acc + val, 0) / windowSize;
+
+  if (startAvg === 0) {
+    return null;
+  }
+
+  const percentChange = ((endAvg - startAvg) / Math.abs(startAvg)) * 100;
+  if (!Number.isFinite(percentChange)) {
+    return null;
+  }
+
+  const direction: TrendSignal['direction'] =
+    percentChange >= 5 ? 'up' : percentChange <= -5 ? 'down' : 'flat';
+
+  return {
+    dateColKey: dateCol.key,
+    dateColLabel: dateCol.label,
+    valueColKey: valueCol.key,
+    valueColLabel: valueCol.label,
+    percentChange,
+    direction,
+    periodCount: ordered.length,
+  };
+}
+
+function computeTopConcentration(
+  primaryCategoryCol: ColumnProfile | undefined,
+  numericColumns: ColumnProfile[],
+  rows: Record<string, RawCellValue>[],
+): ConcentrationSignal | null {
+  if (
+    !primaryCategoryCol ||
+    primaryCategoryCol.uniqueCount < 4 ||
+    numericColumns.length === 0
+  ) {
+    return null;
+  }
+
+  const valueCol = numericColumns[0];
+  const totals = new Map<string, number>();
+
+  for (const row of rows) {
+    const rawCat = row[primaryCategoryCol.key];
+    const parsedVal = parseLocaleNumber(row[valueCol.key]);
+    if (rawCat === null || rawCat === undefined || parsedVal === null) continue;
+    const cat = String(rawCat).trim();
+    if (!cat) continue;
+    totals.set(cat, (totals.get(cat) ?? 0) + parsedVal);
+  }
+
+  const entries = Array.from(totals.values());
+  if (entries.length < 4 || entries.some((v) => v < 0)) {
+    return null;
+  }
+
+  const grandTotal = entries.reduce((acc, v) => acc + v, 0);
+  if (grandTotal <= 0) {
+    return null;
+  }
+
+  const sorted = [...entries].sort((a, b) => b - a);
+  const topN = Math.max(2, Math.min(3, Math.floor(sorted.length / 2)));
+  const topSum = sorted.slice(0, topN).reduce((acc, v) => acc + v, 0);
+  const sharePercent = (topSum / grandTotal) * 100;
+
+  if (sharePercent < 65) {
+    return null;
+  }
+
+  return {
+    categoryColKey: primaryCategoryCol.key,
+    categoryColLabel: primaryCategoryCol.label,
+    valueColKey: valueCol.key,
+    valueColLabel: valueCol.label,
+    topN,
+    sharePercent,
+  };
+}
+
+function buildDataInsights(
+  signals: DatasetSignals,
+  traits: DatasetTraits,
+  primaryCategoryCol: ColumnProfile | undefined,
+  dateColumns: ColumnProfile[],
+  numericColumns: ColumnProfile[],
+): DataInsight[] {
+  const insights: DataInsight[] = [];
+
+  if (signals.primaryTrend) {
+    const t = signals.primaryTrend;
+    const absPct = Math.round(Math.abs(t.percentChange));
+    if (t.direction === 'up') {
+      insights.push({
+        id: `trend-${t.valueColKey}`,
+        kind: 'trend',
+        title: `"${t.valueColLabel}" rose ~${absPct}% over time`,
+        message: `Across ${t.periodCount} time periods in "${t.dateColLabel}", "${t.valueColLabel}" trends upward. A line or area chart highlights this trajectory.`,
+      });
+    } else if (t.direction === 'down') {
+      insights.push({
+        id: `trend-${t.valueColKey}`,
+        kind: 'trend',
+        title: `"${t.valueColLabel}" fell ~${absPct}% over time`,
+        message: `Across ${t.periodCount} time periods in "${t.dateColLabel}", "${t.valueColLabel}" trends downward. A line chart makes the drop easy to follow.`,
+      });
+    } else {
+      insights.push({
+        id: `trend-${t.valueColKey}`,
+        kind: 'trend',
+        title: `"${t.valueColLabel}" stayed steady over time`,
+        message: `Across ${t.periodCount} periods in "${t.dateColLabel}", start and end values are close. Use a line chart to spot mid-period dips or spikes.`,
+      });
+    }
+  }
+
+  if (signals.strongestCorrelation) {
+    const c = signals.strongestCorrelation;
+    const strength = Math.abs(c.r) >= 0.75 ? 'Strong' : 'Noticeable';
+    const dirWord = c.r > 0 ? 'positive' : 'negative';
+    const motion =
+      c.r > 0 ? 'rise and fall together' : 'move in opposite directions';
+    insights.push({
+      id: `corr-${c.colAKey}-${c.colBKey}`,
+      kind: 'correlation',
+      title: `${strength} ${dirWord} link between "${c.colALabel}" & "${c.colBLabel}"`,
+      message: `Across ${c.sampleSize} rows, "${c.colALabel}" and "${c.colBLabel}" ${motion}. A scatterplot reveals clusters and outliers clearly.`,
+    });
+  }
+
+  if (signals.rowGranularity === 'raw-repeated') {
+    const groupCol = primaryCategoryCol ?? dateColumns[0];
+    const groupLabel = groupCol ? groupCol.label : 'categories';
+    const uniqueText = groupCol
+      ? `${groupCol.uniqueCount} unique ${groupCol.uniqueCount === 1 ? 'group' : 'groups'}`
+      : 'repeated groups';
+    insights.push({
+      id: 'granularity-raw',
+      kind: 'granularity',
+      title: `Raw rows detected (${traits.rowCount} rows across ${uniqueText})`,
+      message: `"${groupLabel}" repeats across rows. Summary charts like bar or line automatically group rows by Sum — switch to Average, Count, or Raw anytime.`,
+    });
+  }
+
+  if (signals.topConcentration) {
+    const conc = signals.topConcentration;
+    insights.push({
+      id: `concentration-${conc.categoryColKey}`,
+      kind: 'concentration',
+      title: `Top ${conc.topN} "${conc.categoryColLabel}" drive ${Math.round(conc.sharePercent)}% of "${conc.valueColLabel}"`,
+      message: `Most of the total sits in just a few groups. A sorted bar chart or treemap spotlights the leaders right away.`,
+    });
+  }
+
+  if (traits.rowCount >= 20 && numericColumns.length > 0) {
+    insights.push({
+      id: `distribution-${numericColumns[0].key}`,
+      kind: 'distribution',
+      title: `Distribution view unlocked (${traits.rowCount} rows)`,
+      message: `With ${traits.rowCount} measurements in "${numericColumns[0].label}", a histogram or box plot shows where typical values cluster.`,
+    });
+  }
+
+  return insights;
+}
+
 export function profileTable(table: ParsedTable): DatasetProfile {
   const columns = table.headers.map((header) =>
     profileSingleColumn(header.key, header.label, table.rows),
@@ -475,6 +796,39 @@ export function profileTable(table: ParsedTable): DatasetProfile {
     ),
   };
 
+  const hasRepeatedCategory =
+    primaryCategoryCol !== undefined &&
+    table.rowCount >= 4 &&
+    primaryCategoryCol.nonNullCount > primaryCategoryCol.uniqueCount;
+  const hasRepeatedDateOnly =
+    primaryCategoryCol === undefined &&
+    table.rowCount >= 4 &&
+    dateColumns[0]?.dateStats?.hasDuplicates === true;
+  const rowGranularity: RowGranularity =
+    hasRepeatedCategory || hasRepeatedDateOnly ? 'raw-repeated' : 'aggregated';
+
+  const signals: DatasetSignals = {
+    rowGranularity,
+    strongestCorrelation: computeStrongestCorrelation(
+      numericColumns,
+      table.rows,
+    ),
+    primaryTrend: computePrimaryTrend(dateColumns, numericColumns, table.rows),
+    topConcentration: computeTopConcentration(
+      primaryCategoryCol,
+      numericColumns,
+      table.rows,
+    ),
+  };
+
+  const insights = buildDataInsights(
+    signals,
+    traits,
+    primaryCategoryCol,
+    dateColumns,
+    numericColumns,
+  );
+
   return {
     fileName: table.fileName,
     format: table.format,
@@ -483,6 +837,8 @@ export function profileTable(table: ParsedTable): DatasetProfile {
     columns,
     traits,
     ahaChecks: buildAhaChecks(columns),
+    signals,
+    insights,
   };
 }
 

@@ -8,6 +8,7 @@ import {
   canProfilePopulateChart,
   deriveFilterStateFromProfile,
   getChartRoleSlots,
+  getDefaultAggregation,
   isMappingComplete,
   recommendChartsForProfile,
   suggestColumnMapping,
@@ -296,6 +297,13 @@ describe('Dataset Mapper & Role Slot Registry', () => {
         hasDuplicateTimestamps: false,
       },
       ahaChecks: [],
+      signals: {
+        rowGranularity: 'aggregated',
+        strongestCorrelation: null,
+        primaryTrend: null,
+        topConcentration: null,
+      },
+      insights: [],
     };
     expect(recommendChartsForProfile(emptyProfile)).toEqual([]);
   });
@@ -436,5 +444,102 @@ describe('Dataset Mapper & Role Slot Registry', () => {
       (buildChartOption('line-chart', profitDataset) as Record<string, unknown>)
         .aria,
     ).toEqual({ enabled: true });
+  });
+
+  it('Recommender v2: kills the Dot Plot trap across time-series, correlated numeric, and raw transaction datasets', () => {
+    // 1. Time series WITH an extreme outlier -> Line Chart must still be #1 (not Dot Plot!)
+    const tsOutlierCsv = [
+      'Date,Revenue',
+      '2025-01-01,100',
+      '2025-02-01,108',
+      '2025-03-01,115',
+      '2025-04-01,122',
+      '2025-05-01,130',
+      '2025-06-01,950',
+    ].join('\n');
+    const tsOutlierProfile = profileTable(
+      parseUploadedText(tsOutlierCsv, 'ts-outlier.csv'),
+    );
+    expect(tsOutlierProfile.traits.hasOutliers).toBe(true);
+    const tsRecs = recommendChartsForProfile(tsOutlierProfile);
+    expect(tsRecs[0].chart.id).toBe('line-chart');
+    expect(tsRecs[0].chart.id).not.toBe('dot-plot');
+
+    // 2. Strongly correlated numeric pairs WITH an outlier -> Scatterplot beats Dot Plot
+    const corrCsv = [
+      'Campaign,Spend,Conversions',
+      'A,10,20',
+      'B,20,39',
+      'C,30,61',
+      'D,40,82',
+      'E,50,101',
+      'F,60,119',
+      'G,500,990',
+    ].join('\n');
+    const corrProfile = profileTable(parseUploadedText(corrCsv, 'ads.csv'));
+    expect(corrProfile.traits.hasOutliers).toBe(true);
+    const corrRecs = recommendChartsForProfile(corrProfile);
+    expect(corrRecs[0].chart.id).toBe('scatterplot');
+    expect(corrRecs[0].chart.id).not.toBe('dot-plot');
+
+    // 3. Raw repeated rows -> defaults to 'sum' aggregation for Bar Chart and aggregates correctly
+    const rawTxCsv = [
+      'Region,Sales',
+      'North,100',
+      'North,250',
+      'South,120',
+      'South,180',
+      'East,90',
+      'West,310',
+    ].join('\n');
+    const rawTxTable = parseUploadedText(rawTxCsv, 'transactions.csv');
+    const rawTxProfile = profileTable(rawTxTable);
+    expect(getDefaultAggregation('bar-chart', rawTxProfile)).toBe('sum');
+    expect(getDefaultAggregation('scatterplot', rawTxProfile)).toBe('raw');
+
+    const summed = buildTabularDatasetFromMapping(
+      rawTxTable,
+      rawTxProfile,
+      'bar-chart',
+      { category: 'Region', value: 'Sales' },
+      'sum',
+    );
+    expect(summed.rows).toHaveLength(4);
+    expect(summed.rows.find((r) => r['Region'] === 'North')?.['Sales']).toBe(
+      350,
+    );
+
+    const averaged = buildTabularDatasetFromMapping(
+      rawTxTable,
+      rawTxProfile,
+      'bar-chart',
+      { category: 'Region', value: 'Sales' },
+      'avg',
+    );
+    expect(averaged.rows.find((r) => r['Region'] === 'North')?.['Sales']).toBe(
+      175,
+    );
+
+    const counted = buildTabularDatasetFromMapping(
+      rawTxTable,
+      rawTxProfile,
+      'bar-chart',
+      { category: 'Region', value: 'Sales' },
+      'count',
+    );
+    expect(counted.rows.find((r) => r['Region'] === 'North')?.['Sales']).toBe(
+      2,
+    );
+
+    // Bar Chart (not Dot Plot) leads for 4-region sales summary
+    const txRecs = recommendChartsForProfile(rawTxProfile);
+    expect(txRecs[0].chart.id).toBe('bar-chart');
+    expect(txRecs[0].chart.id).not.toBe('dot-plot');
+
+    // 4. User goal override steers Top-3 directly
+    const distGoalRecs = recommendChartsForProfile(corrProfile, {
+      intent: 'distribution',
+    });
+    expect(distGoalRecs[0].chart.primaryIntent).toBe('distribution');
   });
 });

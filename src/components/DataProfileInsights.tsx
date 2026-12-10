@@ -5,7 +5,11 @@ import {
   type TraitBadgeTone,
 } from '../domain/dataProfiler';
 import { recommendChartsForProfile } from '../domain/datasetMapper';
-import type { ChartDefinition, RecommendationStatus } from '../domain/types';
+import type {
+  ChartDefinition,
+  IntentId,
+  RecommendationStatus,
+} from '../domain/types';
 import { ChartMiniSvg } from './ChartMiniSvg';
 
 const TRAIT_TONE_STYLES: Record<TraitBadgeTone, string> = {
@@ -30,6 +34,7 @@ interface DataProfileInsightsProps {
   profile: DatasetProfile;
   availableCharts: ChartDefinition[];
   activeChartId: string;
+  selectedIntent?: IntentId | 'all';
   onNavigateChart: (chartId: string) => void;
   onApplyDataToGallery: () => void;
 }
@@ -38,6 +43,7 @@ export function DataProfileInsights({
   profile,
   availableCharts,
   activeChartId,
+  selectedIntent = 'all',
   onNavigateChart,
   onApplyDataToGallery,
 }: DataProfileInsightsProps) {
@@ -69,9 +75,10 @@ export function DataProfileInsights({
     () =>
       recommendChartsForProfile(profile, {
         charts: availableCharts,
+        intent: selectedIntent,
         limit: 3,
       }),
-    [profile, availableCharts],
+    [profile, availableCharts, selectedIntent],
   );
 
   const handleScoreGallery = () => {
@@ -123,6 +130,30 @@ export function DataProfileInsights({
               {badge.label}
             </span>
           ))}
+        </div>
+      )}
+
+      {/* Key statistical insights */}
+      {profile.insights.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <h3 className="m-0 text-[10.5px] font-mono uppercase tracking-[0.06em] text-[var(--accent-text)]">
+            What we found
+          </h3>
+          <ul className="list-none m-0 p-0 flex flex-col gap-1.5">
+            {profile.insights.map((insight) => (
+              <li
+                key={insight.id}
+                className="rounded-[9px] border border-[var(--accent-border)] bg-[var(--accent-soft)]/70 px-3 py-2 text-[12px] leading-[1.4] text-[var(--text-primary)]"
+              >
+                <strong className="block font-semibold text-[12px] text-[var(--accent-text)]">
+                  {insight.title}
+                </strong>
+                <p className="m-0 mt-0.5 text-[var(--text-secondary)]">
+                  {insight.message}
+                </p>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
 
