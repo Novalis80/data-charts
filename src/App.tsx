@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChartGallery } from './components/ChartGallery';
 import { DecisionFilterPanel } from './components/DecisionFilterPanel';
+import { FeedbackModal } from './components/FeedbackModal';
 import { FileScannerDrawer } from './components/FileScannerDrawer';
 import { InspectorDrawer } from './components/InspectorDrawer';
+import { LegalModal, type LegalTab } from './components/LegalModal';
 import type { UploadedDatasetSession } from './components/YourDataPanel';
+import { SITE_CONFIG } from './config/siteConfig';
 import type { DatasetProfile } from './domain/dataProfiler';
 import { deriveFilterStateFromProfile } from './domain/datasetMapper';
 import { getAvailableCharts, getIntents } from './domain/knowledgeBase';
@@ -42,13 +45,13 @@ export function App() {
   );
   const [scannerOpen, setScannerOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
+  const [legalTab, setLegalTab] = useState<LegalTab | null>(null);
   const [uploadedData, setUploadedData] =
     useState<UploadedDatasetSession | null>(null);
   const [galleryApplied, setGalleryApplied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
   const appliedTimerRef = useRef<number | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
-  const feedbackCloseBtnRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     setGalleryApplied(false);
@@ -91,19 +94,6 @@ export function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [availableChartIds]);
-
-  useEffect(() => {
-    if (!feedbackOpen) return undefined;
-    feedbackCloseBtnRef.current?.focus();
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') {
-        event.preventDefault();
-        setFeedbackOpen(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [feedbackOpen]);
 
   const evaluations = useMemo(
     () => evaluateCatalog(availableCharts, filters),
@@ -186,8 +176,18 @@ export function App() {
     }
   };
 
+  const currentShareQuery = useMemo(
+    () => serializeCompassUrlState({ filters, selectedChartId }),
+    [filters, selectedChartId],
+  );
+
   return (
     <div className="min-h-screen bg-[var(--bg-canvas)] text-[var(--text-primary)]">
+      {/* Non-dismissible 45-degree top-left BETA ribbon */}
+      <div className="beta-corner-ribbon-wrap" aria-label="Beta release">
+        <span className="beta-corner-ribbon">{SITE_CONFIG.statusLabel}</span>
+      </div>
+
       {/* Signature 90° rotated architectural brand rail (desktop >= 1280px) */}
       <aside className="brand-rail" aria-hidden="true">
         <div className="rail-wordmark">
@@ -340,6 +340,36 @@ export function App() {
           onSelectChart={handleSelectGalleryChart}
           onResetFilters={handleResetFilters}
         />
+
+        <footer className="mt-12 pt-5 border-t border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3 text-[12px] text-[var(--text-muted)]">
+          <span>
+            {SITE_CONFIG.appName} ({SITE_CONFIG.statusLabel}) · 100% client-side
+            chart guidance
+          </span>
+          <nav aria-label="Legal and feedback" className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setFeedbackOpen(true)}
+              className="text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer transition-colors"
+            >
+              Feedback
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalTab('impressum')}
+              className="text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer transition-colors"
+            >
+              Impressum
+            </button>
+            <button
+              type="button"
+              onClick={() => setLegalTab('privacy')}
+              className="text-[var(--text-secondary)] hover:text-[var(--accent-text)] cursor-pointer transition-colors"
+            >
+              Privacy
+            </button>
+          </nav>
+        </footer>
       </main>
 
       <InspectorDrawer
@@ -359,60 +389,17 @@ export function App() {
         onClose={() => setScannerOpen(false)}
       />
 
-      {feedbackOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
-          onClick={(event) => {
-            if (event.target === event.currentTarget) {
-              setFeedbackOpen(false);
-            }
-          }}
-        >
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="feedback-modal-title"
-            className="w-full max-w-[420px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-surface)] p-5 shadow-2xl"
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <span className="inline-block rounded-full border border-[var(--accent-border)] bg-[var(--accent-soft)] px-2 py-0.5 text-[10.5px] font-mono uppercase tracking-[0.05em] text-[var(--accent-text)]">
-                  Phase 5
-                </span>
-                <h2
-                  id="feedback-modal-title"
-                  className="mt-2 mb-0 text-[17px] font-semibold text-[var(--text-primary)]"
-                >
-                  Feedback page coming soon
-                </h2>
-              </div>
-              <button
-                ref={feedbackCloseBtnRef}
-                type="button"
-                onClick={() => setFeedbackOpen(false)}
-                aria-label="Close feedback notice"
-                className="w-7 h-7 rounded-[7px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-[var(--border-strong)] flex items-center justify-center cursor-pointer transition-colors"
-              >
-                ✕
-              </button>
-            </div>
-            <p className="mt-2.5 mb-0 text-[13px] leading-[1.5] text-[var(--text-secondary)]">
-              A dedicated feedback page is planned for Phase 5 so you can share
-              chart suggestions, scoring tweaks, and bug reports directly from
-              ChartCompass.
-            </p>
-            <div className="mt-4 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setFeedbackOpen(false)}
-                className="px-3 py-1.5 rounded-[8px] border border-[var(--accent-border)] bg-[var(--accent-soft)] text-[12.5px] font-medium text-[var(--accent-text)] hover:bg-[var(--accent)]/25 transition-colors cursor-pointer"
-              >
-                Got it
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <FeedbackModal
+        isOpen={feedbackOpen}
+        compassQuery={currentShareQuery}
+        onClose={() => setFeedbackOpen(false)}
+      />
+
+      <LegalModal
+        activeTab={legalTab}
+        onChangeTab={setLegalTab}
+        onClose={() => setLegalTab(null)}
+      />
     </div>
   );
 }

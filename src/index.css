@@ -209,6 +209,39 @@ body {
   overflow: hidden;
 }
 
+/* Non-dismissible 45-degree top-left BETA corner ribbon */
+.beta-corner-ribbon-wrap {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 112px;
+  height: 112px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 40;
+}
+
+.beta-corner-ribbon {
+  position: absolute;
+  top: 22px;
+  left: -34px;
+  width: 144px;
+  padding: 5px 0;
+  transform: rotate(-45deg);
+  background: #fbbf24;
+  color: #0c111d;
+  text-align: center;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  border-top: 1px solid rgba(255, 255, 255, 0.35);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.25);
+  user-select: none;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
