@@ -943,15 +943,41 @@ export function ChartMiniSvg({ chartId, className = '' }: ChartMiniSvgProps) {
           aria-hidden="true"
           className={`w-full h-full block ${className}`}
         >
-          {/* Track */}
-          <path d="M58 84 A64 64 0 1 1 182 84" stroke="var(--chart-grid)" strokeWidth="12" strokeLinecap="round" />
-          {/* Active progress */}
-          <path d="M58 84 A64 64 0 0 1 168 38" stroke="var(--c1)" strokeWidth="12" strokeLinecap="round" />
-          {/* Target tick */}
-          <line x1="170" y1="30" x2="178" y2="23" stroke="var(--c2)" strokeWidth="2.5" strokeLinecap="round" />
-          {/* Needle */}
-          <line x1="120" y1="74" x2="156" y2="44" stroke="var(--text-primary)" strokeWidth="3" strokeLinecap="round" />
-          <circle cx="120" cy="74" r="5.5" fill="var(--text-primary)" />
+          {/* Track: exact 180deg semicircle centered at (120, 82), r=58 */}
+          <path
+            d="M 62 82 A 58 58 0 0 1 178 82"
+            stroke="var(--chart-grid)"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          {/* Active progress (78%) on the exact same circle (120, 82), r=58 */}
+          <path
+            d="M 62 82 A 58 58 0 0 1 164.4 44.7"
+            stroke="var(--c1)"
+            strokeWidth="12"
+            strokeLinecap="round"
+          />
+          {/* Target tick (85%) */}
+          <line
+            x1="163.7"
+            y1="59.8"
+            x2="179.7"
+            y2="51.6"
+            stroke="var(--c2)"
+            strokeWidth="2.5"
+            strokeLinecap="round"
+          />
+          {/* Needle from center (120, 82) pointing to 78% */}
+          <line
+            x1="120"
+            y1="82"
+            x2="153.7"
+            y2="53.7"
+            stroke="var(--text-primary)"
+            strokeWidth="3"
+            strokeLinecap="round"
+          />
+          <circle cx="120" cy="82" r="5.5" fill="var(--text-primary)" />
         </svg>
       );
 
