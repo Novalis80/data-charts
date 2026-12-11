@@ -80,6 +80,15 @@ export function FileScannerDrawer({
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
 
     previouslyFocusedRef.current =
       document.activeElement instanceof HTMLElement

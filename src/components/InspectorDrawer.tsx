@@ -138,6 +138,15 @@ export function InspectorDrawer({
 
   useEffect(() => {
     if (!isOpen) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [isOpen]);
+
+  useEffect(() => {
+    if (!isOpen) return undefined;
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
@@ -391,7 +400,7 @@ export function InspectorDrawer({
           </div>
         </header>
 
-        <div className="flex-1 min-h-0 flex flex-col min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto overflow-x-hidden min-[901px]:overflow-hidden">
           {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
           <div className="shrink-0 min-[901px]:shrink px-4 min-[901px]:px-5 py-4 min-[901px]:py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-[901px]:min-h-0 min-[901px]:overflow-y-auto">
             {sampleDataset && (
