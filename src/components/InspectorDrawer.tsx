@@ -138,10 +138,13 @@ export function InspectorDrawer({
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    const prevOverflow = document.body.style.overflow;
+    const prevBodyOverflow = document.body.style.overflow;
+    const prevHtmlOverflow = document.documentElement.style.overflow;
     document.body.style.overflow = 'hidden';
+    document.documentElement.style.overflow = 'hidden';
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prevBodyOverflow;
+      document.documentElement.style.overflow = prevHtmlOverflow;
     };
   }, [isOpen]);
 
@@ -330,7 +333,7 @@ export function InspectorDrawer({
         role="dialog"
         aria-modal="true"
         aria-labelledby="inspector-chart-title"
-        className={`bg-[var(--bg-surface)] flex flex-col overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.55)] transition-[width,height,border-radius] duration-200 ease-out ${
+        className={`bg-[var(--bg-surface)] flex flex-col overflow-y-auto overflow-x-hidden overscroll-contain min-[901px]:overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.55)] transition-[width,height,border-radius] duration-200 ease-out ${
           isExpanded
             ? 'w-full h-[100dvh] rounded-none border-0'
             : 'w-full h-[100dvh] rounded-none border-0 min-[901px]:w-full min-[901px]:max-w-[1120px] min-[901px]:h-[min(86vh,780px)] min-[901px]:rounded-[18px] min-[901px]:border min-[901px]:border-[var(--border-strong)]'
@@ -400,7 +403,7 @@ export function InspectorDrawer({
           </div>
         </header>
 
-        <div className="flex-1 min-h-0 flex flex-col min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto overflow-x-hidden min-[901px]:overflow-hidden">
+        <div className="flex flex-col min-[901px]:flex-1 min-[901px]:min-h-0 min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] min-[901px]:overflow-hidden">
           {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
           <div className="shrink-0 min-[901px]:shrink px-4 min-[901px]:px-5 py-4 min-[901px]:py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-[901px]:min-h-0 min-[901px]:overflow-y-auto">
             {sampleDataset && (
