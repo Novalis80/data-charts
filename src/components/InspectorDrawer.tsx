@@ -391,9 +391,9 @@ export function InspectorDrawer({
           </div>
         </header>
 
-        <div className="flex-1 min-h-0 grid grid-cols-1 min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
+        <div className="flex-1 min-h-0 flex flex-col min-[901px]:grid min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
           {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
-          <div className="px-4 min-[901px]:px-5 py-4 min-[901px]:py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
+          <div className="shrink-0 min-[901px]:shrink px-4 min-[901px]:px-5 py-4 min-[901px]:py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-[901px]:min-h-0 min-[901px]:overflow-y-auto">
             {sampleDataset && (
               <>
                 {/* Mode header: Explore / Bad vs. Good */}
@@ -481,7 +481,7 @@ export function InspectorDrawer({
                 )}
 
                 {/* Live ECharts Canvas */}
-                <div className="h-[280px] min-[901px]:h-auto min-[901px]:flex-1 min-[901px]:min-h-[320px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 min-[901px]:p-3.5">
+                <div className="h-[260px] sm:h-[300px] min-[901px]:h-auto min-[901px]:flex-1 min-[901px]:min-h-[320px] shrink-0 rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 min-[901px]:p-3.5">
                   {chartOption && (
                     <EChartCanvas
                       key={chart.id}
@@ -635,7 +635,7 @@ export function InspectorDrawer({
           </div>
 
           {/* RIGHT RAIL: Honest Fit Callout + Tabbed Brief + Semantic Links */}
-          <div className="px-5 pt-[18px] pb-7 min-[901px]:overflow-y-auto flex flex-col gap-4">
+          <div className="shrink-0 min-[901px]:shrink px-4 min-[901px]:px-5 pt-4 min-[901px]:pt-[18px] pb-8 min-[901px]:min-h-0 min-[901px]:overflow-y-auto flex flex-col gap-4">
             {/* Honest Fit / Drop Reason Callout (separate from evergreen summary) */}
             <div
               className={`rounded-[12px] border px-3.5 py-3 text-[12.5px] leading-[1.45] flex flex-col gap-1.5 ${CALLOUT_STYLES[evaluation.status]}`}
