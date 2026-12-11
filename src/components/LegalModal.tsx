@@ -50,8 +50,8 @@ export function LegalModal({
         aria-labelledby="legal-modal-title"
         className="w-full max-w-[620px] max-h-[86vh] rounded-[16px] border border-[var(--border-strong)] bg-[var(--bg-surface)] shadow-2xl overflow-hidden flex flex-col"
       >
-        <header className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 flex items-center justify-between gap-3 shrink-0">
-          <div className="flex items-center gap-3">
+        <header className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50 flex items-start sm:items-center justify-between gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-2 sm:gap-3 min-w-0">
             <h2
               id="legal-modal-title"
               className="m-0 text-[16.5px] font-semibold text-[var(--text-primary)]"

@@ -323,11 +323,11 @@ export function InspectorDrawer({
         aria-labelledby="inspector-chart-title"
         className={`bg-[var(--bg-surface)] flex flex-col overflow-hidden shadow-[0_28px_80px_rgba(0,0,0,0.55)] transition-[width,height,border-radius] duration-200 ease-out ${
           isExpanded
-            ? 'w-screen h-screen rounded-none border-0'
-            : 'w-screen h-screen rounded-none border-0 min-[901px]:w-full min-[901px]:max-w-[1120px] min-[901px]:h-[min(86vh,780px)] min-[901px]:rounded-[18px] min-[901px]:border min-[901px]:border-[var(--border-strong)]'
+            ? 'w-full h-[100dvh] rounded-none border-0'
+            : 'w-full h-[100dvh] rounded-none border-0 min-[901px]:w-full min-[901px]:max-w-[1120px] min-[901px]:h-[min(86vh,780px)] min-[901px]:rounded-[18px] min-[901px]:border min-[901px]:border-[var(--border-strong)]'
         }`}
       >
-        <header className="px-5 py-4 border-b border-[var(--border-subtle)] bg-[#0F1626]/45 flex items-start justify-between gap-4 shrink-0">
+        <header className="px-4 min-[901px]:px-5 py-3 min-[901px]:py-4 border-b border-[var(--border-subtle)] bg-[#0F1626]/45 flex items-start justify-between gap-3 min-[901px]:gap-4 shrink-0">
           <div className="min-w-0">
             <div className="flex items-center gap-2.5 flex-wrap">
               <h2
@@ -393,7 +393,7 @@ export function InspectorDrawer({
 
         <div className="flex-1 min-h-0 grid grid-cols-1 min-[901px]:grid-cols-[minmax(0,1.32fr)_minmax(320px,0.88fr)] overflow-y-auto min-[901px]:overflow-hidden">
           {/* LEFT STAGE: Pinned Interactive ECharts Canvas + Mode & Data Controls */}
-          <div className="px-5 py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
+          <div className="px-4 min-[901px]:px-5 py-4 min-[901px]:py-[18px] border-b min-[901px]:border-b-0 min-[901px]:border-r border-[var(--border-subtle)] flex flex-col gap-3 min-h-0 min-[901px]:overflow-y-auto">
             {sampleDataset && (
               <>
                 {/* Mode header: Explore / Bad vs. Good */}
@@ -481,7 +481,7 @@ export function InspectorDrawer({
                 )}
 
                 {/* Live ECharts Canvas */}
-                <div className="flex-1 min-h-[280px] min-[901px]:min-h-[320px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3.5">
+                <div className="h-[280px] min-[901px]:h-auto min-[901px]:flex-1 min-[901px]:min-h-[320px] rounded-[14px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-3 min-[901px]:p-3.5">
                   {chartOption && (
                     <EChartCanvas
                       key={chart.id}

@@ -56,7 +56,7 @@ export function DecisionFilterPanel({
   return (
     <section
       aria-label="Chart decision filters"
-      className="rounded-[16px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-[18px] py-4 mb-[22px] flex flex-col gap-[14px]"
+      className="rounded-[16px] border border-[var(--border-strong)] bg-[var(--bg-surface)] px-3.5 sm:px-[18px] py-3.5 sm:py-4 mb-[22px] flex flex-col gap-[14px]"
     >
       {/* Step 1: Communicative Goal */}
       <div className="flex flex-col gap-2.5">
@@ -96,7 +96,7 @@ export function DecisionFilterPanel({
             type="button"
             aria-pressed={filters.intent === 'all'}
             onClick={() => onChange({ ...filters, intent: 'all' })}
-            className={`rounded-full border px-[14px] py-[7px] text-[13px] font-medium transition-colors cursor-pointer ${
+            className={`rounded-full border px-3 sm:px-[14px] py-1.5 sm:py-[7px] text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
               filters.intent === 'all'
                 ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
                 : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -113,7 +113,7 @@ export function DecisionFilterPanel({
                 aria-pressed={active}
                 title={intent.plainQuestion}
                 onClick={() => onChange({ ...filters, intent: intent.id })}
-                className={`rounded-full border px-[14px] py-[7px] text-[13px] font-medium transition-colors cursor-pointer ${
+                className={`rounded-full border px-3 sm:px-[14px] py-1.5 sm:py-[7px] text-[12px] sm:text-[13px] font-medium transition-colors cursor-pointer ${
                   active
                     ? 'bg-[var(--accent-soft)] border-[var(--accent-border)] text-[var(--accent-text)]'
                     : 'bg-[var(--bg-chart-well)] border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--border-strong)] hover:text-[var(--text-primary)]'
@@ -155,14 +155,14 @@ export function DecisionFilterPanel({
           </button>
         </div>
 
-        <div className="flex flex-wrap items-center gap-3.5">
+        <div className="flex flex-wrap items-center gap-2.5 sm:gap-3.5">
           {/* Categories constraint */}
-          <div className="inline-flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[12px] sm:text-[12.5px] text-[var(--text-secondary)] max-w-full">
             <span className="text-[var(--text-muted)]">Categories:</span>
             <div
               role="group"
               aria-label="Number of categories"
-              className="inline-flex rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-[3px] gap-0.5"
+              className="inline-flex flex-wrap rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-[3px] gap-0.5 max-w-full"
             >
               {CATEGORY_OPTIONS.map((option) => {
                 const active = filters.categoryBucket === option.value;
@@ -174,7 +174,7 @@ export function DecisionFilterPanel({
                     onClick={() =>
                       onChange({ ...filters, categoryBucket: option.value })
                     }
-                    className={`rounded-[7px] px-2.5 py-[5px] text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`rounded-[7px] px-2 sm:px-2.5 py-[5px] text-[11.5px] sm:text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                         : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
@@ -188,12 +188,12 @@ export function DecisionFilterPanel({
           </div>
 
           {/* Time axis constraint */}
-          <div className="inline-flex items-center gap-2 text-[12.5px] text-[var(--text-secondary)]">
+          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-[12px] sm:text-[12.5px] text-[var(--text-secondary)] max-w-full">
             <span className="text-[var(--text-muted)]">Time axis:</span>
             <div
               role="group"
               aria-label="Time axis structure"
-              className="inline-flex rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-[3px] gap-0.5"
+              className="inline-flex flex-wrap rounded-[10px] border border-[var(--border-subtle)] bg-[var(--bg-chart-well)] p-[3px] gap-0.5 max-w-full"
             >
               {TIME_AXIS_OPTIONS.map((option) => {
                 const active = filters.timeAxis === option.value;
@@ -205,7 +205,7 @@ export function DecisionFilterPanel({
                     onClick={() =>
                       onChange({ ...filters, timeAxis: option.value })
                     }
-                    className={`rounded-[7px] px-2.5 py-[5px] text-[12px] font-medium transition-colors cursor-pointer ${
+                    className={`rounded-[7px] px-2 sm:px-2.5 py-[5px] text-[11.5px] sm:text-[12px] font-medium transition-colors cursor-pointer whitespace-nowrap ${
                       active
                         ? 'bg-[var(--bg-elevated)] text-[var(--text-primary)]'
                         : 'bg-transparent text-[var(--text-secondary)] hover:text-[var(--text-primary)]'

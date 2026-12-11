@@ -91,6 +91,7 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100vh;
+  overflow-x: clip;
   background-color: var(--bg-canvas);
   color: var(--text-primary);
   font-family: var(--font-sans);
@@ -173,8 +174,31 @@ body {
   }
 
   .app-shell {
-    padding-left: 24px;
-    padding-right: 24px;
+    padding: 52px 20px 56px 20px;
+  }
+
+  .beta-corner-ribbon-wrap {
+    width: 88px;
+    height: 88px;
+  }
+
+  .beta-corner-ribbon {
+    top: 17px;
+    left: -28px;
+    width: 116px;
+    padding: 3.5px 0;
+    font-size: 9.5px;
+    letter-spacing: 0.14em;
+  }
+}
+
+@media (max-width: 639px) {
+  .app-shell {
+    padding: 50px 14px 48px 14px;
+  }
+
+  .brand-header-wordmark {
+    font-size: 28px;
   }
 }
 
